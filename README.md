@@ -7,7 +7,7 @@
 
 <p align="center"><b>Open-source digital signage for the Raspberry Pi</b></p>
 
-**Signavela** (formerly *Pi Web Kiosk*) is two-screen digital signage for a Raspberry Pi, run from a browser. Each TV shows a live web page
+**Signavela** (*Sign: Automated Visual Exhibit for Live Announcements*; formerly *Pi Web Kiosk*) is two-screen digital signage for a Raspberry Pi, run from a browser. Each TV shows a live web page
 or an image slideshow. A built-in **web admin** handles screens, images, the on/off schedule,
 public holidays, the offline copy and TV power, so day-to-day changes don't need SSH.
 

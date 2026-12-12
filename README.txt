@@ -1,7 +1,8 @@
 SIGNAVELA - INSTALLING ON A NEW SD CARD
 =======================================
 
-Signavela turns a Raspberry Pi 4 and two HDMI screens into a digital signage kiosk.
+Signavela (Sign: Automated Visual Exhibit for Live Announcements) turns a
+Raspberry Pi 4 and two HDMI screens into a digital signage kiosk.
 This file is the short version. The full guide, with troubleshooting, is ONBOARDING.md.
 
 You need: a Raspberry Pi 4, a microSD card (16 GB or more), two TVs on HDMI-1 (left) and
