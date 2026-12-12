@@ -1,0 +1,9 @@
+[Unit]
+Description=Start an offline-cache rebuild when the web admin requests one
+
+[Path]
+PathExists=/var/lib/signage/requests/rebuild-cache
+Unit=signage-cache-build.service
+
+[Install]
+WantedBy=multi-user.target

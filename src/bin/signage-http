@@ -1,0 +1,5 @@
+#!/usr/bin/python3
+import sys
+sys.path.insert(0, "/opt/signage/lib")
+from signage.httpd import main
+sys.exit(main())

@@ -1,0 +1,6 @@
+[Unit]
+Description=EEE Signage daily reboot
+
+[Service]
+Type=oneshot
+ExecStart=/bin/systemctl reboot

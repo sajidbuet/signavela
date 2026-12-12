@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Pi Web Kiosk{% endblock %}</title>
+<link rel="preload" href="{{ url_for('static', filename='fonts/AtkinsonHyperlegible-Regular.ttf') }}" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+{% block head %}{% endblock %}
+</head>
+<body data-csrf="{{ csrf }}">
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span>Pi Web Kiosk</a>
+    {% if logged_in %}
+    <div class="account">
+      <a href="{{ url_for('password') }}"{% if endpoint == "password" %} aria-current="page"{% endif %}>Change password</a>
+      <form method="post" action="{{ url_for('logout') }}" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Log out</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  {% if logged_in %}
+  {% set links = [("dashboard", "Dashboard"), ("screens", "Screens"), ("gallery", "Images"), ("schedule_page", "Schedule"),
+                  ("cache", "Offline copy"), ("history", "History"), ("audit", "Activity"), ("system", "System"), ("emergency", "Emergency access")] %}
+  <nav class="main" aria-label="Main">
+    {% for ep, label in links %}<a href="{{ url_for(ep) }}"{% if endpoint == ep %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+</header>
+<main>
+  {% for kind, msg in messages %}<div class="msg {{ kind }}" role="status">{{ msg }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="site">
+  <p>Pi Web Kiosk, developed by <a href="https://www.sajid.bd/" rel="noopener">Dr. Sajid Muhaimin Choudhury</a>.
+    Source code: <a href="https://github.com/sajidbuet/pi-web-kiosk" rel="noopener">github.com/sajidbuet/pi-web-kiosk</a></p>
+</footer>
+<dialog id="confirm-dialog">
+  <form method="dialog">
+    <p data-text></p>
+    <div class="actions"><button value="cancel" class="quiet">Cancel</button><button value="ok" class="danger" data-ok>Confirm</button></div>
+  </form>
+</dialog>
+</body>
+</html>

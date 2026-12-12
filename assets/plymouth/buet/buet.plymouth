@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=buet
+Description=BUET splash (copy of pix)
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/buet
+ScriptFile=/usr/share/plymouth/themes/buet/buet.script

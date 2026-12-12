@@ -1,0 +1,13 @@
+[Unit]
+Description=Queue an offline-copy rebuild if the automatic schedule says one is due
+
+[Service]
+Type=oneshot
+User=bueteee123
+Group=signage
+UMask=0027
+ExecStart=/usr/bin/python3 /opt/signage/bin/signage-cache-builder --if-due
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/signage/cache /var/lib/signage/requests
+PrivateTmp=yes

@@ -1,0 +1,21 @@
+[Unit]
+Description=EEE Signage local content server (127.0.0.1:8090)
+After=local-fs.target
+
+[Service]
+Type=simple
+User=signage-http
+Group=signage
+ExecStart=/usr/bin/python3 /opt/signage/bin/signage-http 8090
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

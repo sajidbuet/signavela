@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Log in · Pi Web Kiosk{% endblock %}
+{% block content %}
+<div class="login-wrap">
+<section class="panel">
+  <div class="wall-mini" aria-hidden="true"><i></i><i></i></div>
+  <h1>Log in</h1>
+  <p class="hint">Controls the two kiosk screens.</p>
+  {% if error %}<div class="msg error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post">
+    <label>Admin password <input type="password" name="password" autocomplete="current-password" required autofocus></label>
+    <button>Log in</button>
+  </form>
+  {% if fingerprint %}
+  <details><summary>Check the certificate</summary>
+    <p class="hint">If the browser warned about this site, compare its certificate fingerprint (SHA-256) with this one, which the screens also show when they start:</p>
+    <code class="fp">{{ fingerprint }}</code></details>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Delete image · Pi Web Kiosk{% endblock %}
+{% block content %}
+<section class="panel narrow">
+  <h1>Delete this image?</h1>
+  <p><span class="thumb confirm-img"><img src="{{ url_for('thumb', name=name) }}" alt=""></span></p>
+  <p>It's in the slideshow on the <b>{{ using|join(" and ") }}</b> screen. Deleting it also removes it from the slideshow.</p>
+  <form method="post" action="{{ url_for('delete', name=name) }}" class="actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="revision" value="{{ cfg.revision }}">
+    <input type="hidden" name="confirm" value="1">
+    <button class="danger">Delete image</button> <a class="button quiet" href="{{ url_for('gallery') }}">Keep it</a>
+  </form>
+</section>
+{% endblock %}

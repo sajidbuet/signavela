@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}History · Pi Web Kiosk{% endblock %}
+{% block content %}
+<h1>History</h1>
+<p class="lede">Every save creates a new version. The current one is version {{ cfg.revision }}, saved {{ fmt(cfg.updated_at) }}. The last 20 earlier versions are kept and can be restored.</p>
+{% if not items %}<p>No earlier versions yet.</p>{% endif %}
+{% for it in items %}
+<section class="panel version">
+  <div>
+    <h2>Version {{ it.revision }}</h2>
+    <p class="hint">Saved {{ fmt(it.updated_at) }}</p>
+    {% if it.changes %}
+    <details><summary>{{ it.changes|length }} difference{{ "" if it.changes|length == 1 else "s" }} from now</summary>
+      <ul class="diff">{% for c in it.changes[:40] %}<li><code>{{ c }}</code></li>{% endfor %}</ul></details>
+    {% else %}<p class="hint">Same as the current settings.</p>{% endif %}
+  </div>
+  {% if it.changes %}
+  <form method="post" action="{{ url_for('history_restore', rev=it.revision) }}" data-confirm="Restore version {{ it.revision }}? The current settings are kept as a version too.">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ cfg.revision }}">
+    <button class="quiet">Restore</button>
+  </form>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

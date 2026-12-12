@@ -1,0 +1,19 @@
+[Unit]
+Description=EEE Signage offline cache rebuild
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=bueteee123
+Group=signage
+UMask=0027
+ExecStartPre=/bin/rm -f /var/lib/signage/requests/rebuild-cache
+ExecStart=/usr/bin/python3 /opt/signage/bin/signage-cache-builder
+TimeoutStartSec=40min
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/signage/cache /var/lib/signage/requests /run/signage
+PrivateTmp=yes

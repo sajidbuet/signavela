@@ -1,0 +1,9 @@
+[Unit]
+Description=Process emergency remote access requests from the web admin
+
+[Path]
+PathExists=/var/lib/signage/requests/remote-access.json
+Unit=signage-remote-access.service
+
+[Install]
+WantedBy=multi-user.target

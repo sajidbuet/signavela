@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Offline copy · Pi Web Kiosk{% endblock %}
+{% block head %}{% if pending or build.state == "running" %}<meta http-equiv="refresh" content="10; url={{ url_for('cache', auto=1) }}">{% endif %}{% endblock %}
+{% block content %}
+<h1>Offline copy</h1>
+<p class="lede">If a website can't be reached, its screen shows a saved copy instead. Save a new copy after changing a screen's address, or when the website has changed.</p>
+<section class="panel">
+  <dl class="facts">
+    <dt>Copy in use</dt><dd>{{ fmt((st.cache or {}).built_at) }}</dd>
+    <dt>Last attempt</dt><dd>
+      {% if pending %}Waiting to start…{% elif build.state == "running" %}Saving since {{ fmt(build.started_at) }}. This page updates by itself.
+      {% elif build.state == "passed" %}<span class="ok-text">Saved</span> {{ fmt(build.finished_at) }}, took {{ build.duration_s }} s
+      {% elif build.state == "failed" %}<span class="warn-text">Failed {{ fmt(build.finished_at) }}: {{ build.error }}.</span> The previous copy is still in use.
+      {% else %}None yet{% endif %}</dd>
+    {% if build.urls %}<dt>Websites</dt><dd>{% for u in build.urls %}<div class="url">{{ u }}</div>{% endfor %}</dd>{% endif %}
+  </dl>
+  {% if not pending and build.state != "running" %}
+  <form method="post" action="{{ url_for('cache_rebuild') }}" class="actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button>Save a new offline copy</button>
+    <span class="hint">Usually takes a few minutes. The screens keep running.</span>
+  </form>
+  {% endif %}
+</section>
+<section class="panel" id="auto">
+  <h2>Save automatically</h2>
+  <p>Currently: <strong>{{ auto.text }}</strong>{% if auto.next %}. Next save {{ fmt(auto.next) }}{% endif %}.</p>
+  <form method="post" action="{{ url_for('cache_schedule') }}" data-cache-auto>
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ cfg.revision }}">
+    <fieldset class="seg">
+      <legend>How often</legend>
+      <div class="seg-track">
+        {% for v, label in (("manual", "Manual only"), ("daily", "Daily"), ("weekly", "Weekly"), ("monthly", "Monthly")) %}
+        <label><input type="radio" name="auto" value="{{ v }}" {% if auto.auto == v %}checked{% endif %}><span>{{ label }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="row" data-auto-for="daily weekly monthly">
+      <label data-auto-for="weekly">Day <select name="weekday">{% for d, name in days %}<option value="{{ d }}" {% if auto.weekday == d %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+      <label data-auto-for="monthly">Day of the month <select name="monthday">{% for n in range(1, 29) %}<option {% if auto.monthday == n %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+      <label>Time <select name="time">{% for h in range(24) %}{% for m in (0, 15, 30, 45) %}{% set t = "%02d:%02d"|format(h, m) %}<option {% if auto.time == t %}selected{% endif %}>{{ t }}</option>{% endfor %}{% endfor %}</select></label>
+    </div>
+    <div class="msg warn" data-auto-for="daily weekly monthly" role="note">
+      <div><strong>Automatic saving wears out the SD card.</strong> Every save downloads both websites again and writes a fresh copy to the Pi's SD card, and SD cards fail sooner the more they are written to. A worn-out card stops the Pi from starting.
+        <span data-auto-for="daily">Daily saving wears it out fastest.</span>
+        Choose weekly or monthly unless the websites change every day, and pick a time when the screens are off (for example 03:00).</div>
+    </div>
+    <button>Save schedule</button>
+    <p class="hint">Days 29–31 are not offered so the monthly save happens in every month. If the Pi is off at the chosen time, it saves once when it next starts.</p>
+  </form>
+</section>
+{% if log %}<section class="panel"><details><summary>Technical log of the last attempt</summary><pre class="log">{{ log }}</pre></details></section>{% endif %}
+{% endblock %}

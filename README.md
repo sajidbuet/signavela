@@ -1,173 +1,172 @@
 # Pi Web Kiosk
 
-Dual-monitor Raspberry Pi web kiosk with offline cache, live failover, periodic hard refresh, and daily reboot — fully JSON config‑driven.
+Two-screen digital signage for a Raspberry Pi, run from a browser. Each TV shows a live web page
+or an image slideshow. A built-in **web admin** handles screens, images, the on/off schedule,
+public holidays, the offline copy and TV power, so day-to-day changes don't need SSH.
 
-![Raspberry Pi](https://img.shields.io/badge/Platform-Raspberry%20Pi-informational) ![License](https://img.shields.io/badge/License-MIT-green) ![Systemd](https://img.shields.io/badge/Init-systemd-blue) ![Offline First](https://img.shields.io/badge/Pattern-offline--first-lightgrey)
+![Raspberry Pi](https://img.shields.io/badge/Platform-Raspberry%20Pi-informational) ![License](https://img.shields.io/badge/License-MIT-green) ![Python](https://img.shields.io/badge/Python-3-blue) ![Systemd](https://img.shields.io/badge/Init-systemd-blue) ![Offline First](https://img.shields.io/badge/Pattern-offline--first-lightgrey)
 
-## Overview
-**Pi Web Kiosk** is a config-driven digital signage solution for Raspberry Pi. It launches two Chromium windows in kiosk mode across two HDMI displays. When the network is slow or offline, it serves content from a pre‑mirrored **offline cache** and switches back to the live site as soon as it’s reachable. Scheduled **hard refreshes**, a daily **auto‑reboot**, and **systemd** integration provide hands‑off reliability — all controlled via a single `config.json`.
+The kiosk runs in the main lobby of the [Department of Electrical and Electronic Engineering, BUET](https://eee.buet.ac.bd).
 
-## Demo
-The kiosk is used in [Department of Electrical and Electronic Engineering, BUET](https://eee.buet.ac.bd) 's main lobby.
-[![Pi Web Kiosk demo](assets/demo.jpg)](assets/demo.jpg)
+[![Pi Web Kiosk in the EEE BUET lobby](assets/demo.jpg)](assets/demo.jpg)
 
+## The web admin
 
+Open `https://<pi-address>:8443/` from a computer or phone on an allowed network. It works
+without internet access (no CDN), and has light and dark themes.
+
+[![Dashboard: live previews of both screens, TV power and reload buttons, the next 7 days](assets/screenshots/dashboard.png)](assets/screenshots/dashboard.png)
+
+| Page | What you can do |
+|---|---|
+| **Dashboard** | See a live preview of each screen, whether each TV is on, and the next 7 days. Turn a TV on or off, reload the page on a screen, or refresh its preview. |
+| **Screens** | Choose a web page or an image slideshow for each screen. Schedule a slideshow to start and stop at set dates and times; afterwards the screen returns to its usual content. |
+| **Images** | Upload and delete slideshow images (JPEG, PNG, WebP). Uploads are resized to fit 1920×1080. |
+| **Schedule** | Weekly on/off hours, exception dates, a temporary override (up to 7 days), and public holidays from any iCalendar (.ics) or JSON link. |
+| **Offline copy** | Save a copy of the web pages for when the network is down, by hand or automatically (daily, weekly or monthly). |
+| **History** | Every saved version of the settings, with one-click restore. |
+| **Activity** | Who changed what, and when. |
+| **System** | Pi model, OS, memory, CPU temperature, power warnings, storage and uptime. |
+| **Emergency access** | Open SSH or VNC for a limited time, protected by a separate maintenance password. |
+
+<p>
+<a href="assets/screenshots/schedule.png"><img src="assets/screenshots/schedule.png" width="49%" alt="Schedule page: temporary override, weekly hours, exception dates"></a>
+<a href="assets/screenshots/gallery.png"><img src="assets/screenshots/gallery.png" width="49%" alt="Images page: slideshow image library"></a>
+</p>
 
 ## Features
 
-- Two Chromium kiosk windows on extended desktop (e.g., HDMI-1 left, HDMI-2 right)
-- Offline mirror bootstrap + auto fallback
-- Live switch when URL is reachable (keeps cache if not)
-- Periodic hard refresh every N hours (default 3)
-- Daily reboot at a configurable time (default 00:00)
-- Schedule window (start/end hours, active weekdays)
-- All settings in `config.json`
+- **Two screens**: one Chromium kiosk window per HDMI output (HDMI-1 left, HDMI-2 right).
+- **Live page with offline fallback**: shows the live site when it is reachable, and a saved
+  offline copy when it isn't. Pages are reloaded every 3 hours.
+- **Image slideshows** served from the Pi, with a per-screen image list and display time.
+- **TV power over HDMI-CEC**: the TVs switch on and off with the schedule, and from the dashboard.
+- **Schedule**: weekly hours, exceptions, overrides and public holidays. The order of precedence
+  is override, then exception, then holiday, then the weekly hours.
+- **Public holidays**: screens stay off on holidays from a calendar link you can change. The
+  default is Google's public "Holidays in Bangladesh" calendar. It is not an official source, and
+  Eid and Puja dates in it are tentative.
+- **Screen previews**: a small screenshot of each browser page every minute, kept in RAM.
+- **Built to run unattended**: a daily restart, systemd services, a start-up splash that shows the
+  Pi's IP address, and no SD-card writes for routine status.
+- **Secure by default**: HTTPS, a password with lockout after wrong attempts, CSRF protection, a
+  strict Content Security Policy, a firewall allow-list, fail2ban for the admin and SSH, and a web
+  app that runs as its own unprivileged, sandboxed user.
 
 ## Requirements
 
-- Raspberry Pi OS (Desktop recommended)
-- Packages:
-  ```bash
-  sudo apt update
-  sudo apt install -y chromium-browser x11-xserver-utils xorg jq curl wget git
-  ```
-  > If `chromium-browser` is not available, use `chromium`.
+- Tested on a Raspberry Pi 4 Model B running Raspberry Pi OS based on Debian 13 (trixie), with an
+  X11 desktop session that logs in automatically as the kiosk user.
+- Two TVs or monitors on HDMI. HDMI-CEC is needed only for TV power control.
+- Chromium (comes with Raspberry Pi OS Desktop). The installer adds the other packages: Python 3,
+  Flask, Pillow, gunicorn, nftables, fail2ban, avahi, wget, xdotool, wmctrl, v4l-utils (`cec-ctl`)
+  and openssl.
 
-## Installation
+## Install
 
-```bash
-# 1) Clone
-sudo mkdir -p /opt/pi-web-kiosk
-sudo chown -R $USER:$USER /opt/pi-web-kiosk
-git clone https://github.com/<your-org>/pi-web-kiosk.git /opt/pi-web-kiosk
-
-# 2) Config
-sudo mkdir -p /etc/pi-web-kiosk
-sudo cp /opt/pi-web-kiosk/config/config.json.example /etc/pi-web-kiosk/config.json
-sudo nano /etc/pi-web-kiosk/config.json
-# - Set your USER paths, URLs, schedule, HDMI names, etc.
-
-# 3) Make script executable
-sudo chmod +x /opt/pi-web-kiosk/scripts/signage-launcher.sh
-
-# 4) (Optional) Test-run in terminal
-/opt/pi-web-kiosk/scripts/signage-launcher.sh /etc/pi-web-kiosk/config.json
-# Ctrl+C to stop
-
-# 5) Install systemd service
-sudo cp /opt/pi-web-kiosk/systemd/pi-web-kiosk.service /etc/systemd/system/
-# Edit to match your user, paths, and DISPLAY:
-sudo nano /etc/systemd/system/pi-web-kiosk.service
-
-# 6) Enable & start
-sudo systemctl daemon-reload
-sudo systemctl enable --now pi-web-kiosk.service
-
-# 7) Check status/logs
-systemctl status pi-web-kiosk.service
-journalctl -u pi-web-kiosk.service -f
-```
-
-## File Structure
-
-```
-pi-web-kiosk/
-├─ scripts/
-│  └─ signage-launcher.sh
-├─ config/
-│  └─ config.json.example
-├─ systemd/
-│  └─ pi-web-kiosk.service
-├─ .gitignore
-└─ README.md
-```
-
-## Configuration
-
-Edit `/etc/pi-web-kiosk/config.json`. Example keys:
-
-- `"display"`: `":0"`
-- `"urls"`: two live URLs
-- `"offline_cache"`: absolute paths to the two cached `index.html` files
-- `"outputs"`: HDMI names as seen in `xrandr`
-- `"layout"`: resolution & positions (second screen can be `right_of` first)
-- `"chromium"`: binary path, per-window size/position, remote-debug ports, profiles
-- `"log_file"`: where to write run logs
-- `"schedule"`: `start_hour`, `end_hour`, `active_days` (1=Mon … 7=Sun)
-- `"refresh_hours"`: periodic hard refresh spacing (default 3)
-- `"daily_reboot_time"`: e.g., `"00:00"`
-
-> **Tip:** If you changed monitor names/resolutions, run `xrandr` to confirm available outputs/modes.
-
-## Offline Mirror
-
-On first run the script mirrors `urls` into the `offline_cache` parents. You can prefill caches manually too:
-```bash
-wget --mirror --convert-links --page-requisites --adjust-extension --no-parent -P /path/to/offline-root-1 "https://example.com/page1/"
-wget --mirror --convert-links --page-requisites --adjust-extension --no-parent -P /path/to/offline-root-2 "https://example.com/page2/"
-```
-
-## Common Issues
-
-- **White screen at Chromium start:** we launch from `file://` offline cache first, then try switching to the live URL; this avoids the blank window if network is slow.
-- **Permission denied on log file:** ensure the service runs as the intended desktop user and `log_file` directory is writable by that user.
-- **Service can't access X:** set `Environment=DISPLAY=:0` (and optionally `XAUTHORITY`) in the service. Make sure a graphical session is active.
-- **Turned on at wrong hour (leading-zero bug):** we force decimal parsing (`10#$H`) in the script.
-
-
-## Holiday‑aware display control
-
-The kiosk can turn **displays OFF on public holidays** based on a configurable provider. Holidays **override** the normal schedule (if today is a holiday, displays stay OFF even during working hours).
-
-### Configuration (`/etc/pi-web-kiosk/config.json`)
-```json
-"holiday": {
-  "provider": "nager",                     // "nager" | "calendarific" | "ics" | "none"
-  "country_code": "BD",                    // ISO 3166-1 alpha-2 code
-  "calendarific": { "api_key": "" },       // only used if provider = "calendarific"
-  "ics": {
-    "url": "https://calendar.google.com/calendar/ical/en.bd.official%23holiday%40group.v.calendar.google.com/public/basic.ics"
-  },
-  "treat_observances_as_holiday": true     // when supported by provider, count observances as holidays
-}
-```
-
-### Providers
-- **nager** (default): Free, no API key. Queries `https://date.nager.at/` by year and checks today’s date.
-- **calendarific**: Commercial API with key; supports rich filtering.
-- **ics**: Any iCalendar (ICS) URL (e.g., Google Public Holidays for Bangladesh); simple DTSTART date match.
-- **none**: Disable holiday logic.
-
-### Examples
-- **Switch country (Nager):** set `"country_code": "US"` (or `"IN"`, `"GB"`, etc.).
-- **Use Google ICS (Bangladesh):**
-  ```json
-  "provider": "ics",
-  "ics": {
-    "url": "https://calendar.google.com/calendar/ical/en.bd.official%23holiday%40group.v.calendar.google.com/public/basic.ics"
-  }
-  ```
-- **Use Calendarific (Bangladesh):**
-  ```json
-  "provider": "calendarific",
-  "country_code": "BD",
-  "calendarific": { "api_key": "YOUR_API_KEY" }
-  ```
-
-> Notes:
-> - The check runs once per loop; it’s lightweight (Nager returns JSON for the year which we scan for today).
-> - If the provider is unreachable, the script **falls back to normal schedule**.
-> - To show special holiday content instead of turning displays off, you can extend the script to launch a third URL set when `is_public_holiday_today` is true.
-
-## Uninstall
+From any machine with SSH access to the Pi (Linux, macOS, or Git Bash on Windows):
 
 ```bash
-sudo systemctl disable --now pi-web-kiosk.service
-sudo rm -f /etc/systemd/system/pi-web-kiosk.service
-sudo systemctl daemon-reload
-sudo rm -rf /opt/pi-web-kiosk /etc/pi-web-kiosk
+git clone https://github.com/sajidbuet/pi-web-kiosk.git
+cd pi-web-kiosk
+./deploy.sh pi-user@pi-address     # copies src/ and install/ to the Pi and runs install/install.sh
 ```
+
+Or run the installer on the Pi itself:
+
+```bash
+sudo LAUNCH_USER=<desktop-user> bash install/install.sh   # options: --no-apt, --no-restart
+```
+
+`LAUNCH_USER` is the desktop user whose session shows the screens. The installer is idempotent.
+Before replacing system files, it backs them up to `/var/backups/signage/<timestamp>/`.
+
+Then set the passwords on the Pi:
+
+```bash
+sudo signage-admin-passwd                  # web admin password (at least 10 characters)
+sudo signage-admin-passwd --maintenance    # separate password for emergency SSH/VNC (optional)
+```
+
+Check the services:
+
+```bash
+systemctl status signage signage-admin signage-http signage-cache-build.path signage-cache-auto.timer signage-reboot.timer
+journalctl -u signage -f                   # launcher log: schedule, screens, CEC, window placement
+```
+
+The default screen URLs and calendar are EEE BUET's. Change them in the web admin after the first
+login.
+
+## Day-to-day operation
+
+| Task | How |
+|---|---|
+| Change pages, slideshows, schedule or holidays; save an offline copy | Web admin |
+| Find the Pi's address | Shown on both screens for 60 s after every start, or run `hostname -I` |
+| Forgot the admin password | `sudo signage-admin-passwd` |
+| Locked out after wrong passwords | `sudo signage-admin-passwd --unlock` clears web lockouts, the emergency-access lockout and fail2ban bans |
+| Allow more networks to reach the admin | Edit `/etc/signage/admin-allow.conf`, then `sudo systemctl restart signage-firewall` (default: private ranges only) |
+| Tune the launcher (outputs, CEC devices, `off_method`, splash time, preview interval) | `/etc/signage/launcher.json` with keys from `DEFAULTS` in `src/lib/signage/launcher.py`, then `sudo systemctl restart signage` |
+| Test the schedule at a given time | `cd /opt/signage/lib && sudo -u signage-admin env SIGNAGE_FAKE_NOW=2026-12-17T10:00:00+06:00 python3 -m signage.schedule --now --config /var/lib/signage/config/signage.json` |
+
+Restarting the `signage` service blanks both screens for about a minute. Restarting
+`signage-admin` only logs web users out.
+
+### TV power over HDMI-CEC
+
+TVs differ in how they handle CEC. Some wake up but ignore standby; others don't answer CEC while
+in standby. The dashboard shows "TV: no answer" when a TV doesn't reply. In that case, check the
+TV's CEC setting (Anynet+, Bravia Sync, SimpLink and so on) and any eco-standby option, or use the
+TV's own on/off timer. Setting `"off_method": "cec+blank"` in `/etc/signage/launcher.json` also
+switches the HDMI outputs off after standby, so TVs that power down on "no signal" will do so.
+
+## Security
+
+| Layer | What it does |
+|---|---|
+| Firewall (`signage-firewall`) | The admin (8443), SSH (22) and VNC (5900) are reachable only from networks in `/etc/signage/admin-allow.conf`. SSH is limited to 6 new connections per minute per address. |
+| Web admin login | 5 wrong passwords from one address in 15 min lock that address out for 15 min. Each repeat within 24 h doubles the lockout, up to 24 h. |
+| fail2ban | Bans an address at the firewall: SSH after 5 failures in 10 min, the admin after 10 failures in 1 h. Repeat offenders get longer bans. |
+| SSH hardening | No root login, 3 tries per connection, 30 s to log in. |
+| Emergency access | Opens SSH or VNC for 30 min to 8 h. Needs a separate maintenance password, checked by a root helper rather than the web app. Every window closes on time, including across reboots. |
+
+## Repository layout
+
+```
+src/bin/                 command-line entry points (launcher, cache builder, admin password, ...)
+src/lib/signage/         launcher, schedule, holidays, HDMI-CEC, Chromium DevTools, offline copy
+src/lib/signage_admin/   Flask web admin: app, templates, static CSS/JS and fonts
+src/player/              the slideshow player page shown on the TVs
+install/                 install.sh, systemd units, firewall, fail2ban and SSH config
+assets/plymouth/         optional boot splash theme
+tests/                   pytest suite
+docs/designs/            design notes and review record for the web admin
+legacy/v4/               the earlier single-script (bash) version, kept for reference
+deploy.sh                copy a release to the Pi and run the installer
+```
+
+## Development
+
+```bash
+python3 -m pytest tests     # needs python3-flask, python3-pil and python3-pytest (Linux, or WSL on Windows)
+```
+
+The tests do not need a Pi; paths are redirected with `SIGNAGE_*_DIR` environment variables.
+
+## Earlier version
+
+Up to v4, Pi Web Kiosk was a single bash script configured with a JSON file. It is kept in
+[`legacy/v4/`](legacy/v4/) for existing installations. Version 5 replaces it with the Python
+launcher and web admin described above. On the first install, the installer saves the old
+`signage.service` to `/var/backups/signage/pre-v5/`, so you can roll back if you need to.
+
+## Credits
+
+Developed by [Dr. Sajid Muhaimin Choudhury](https://www.sajid.bd/).
+The web admin uses the Atkinson Hyperlegible font
+(SIL Open Font License, see `src/lib/signage_admin/static/fonts/OFL.txt`).
 
 ## License
 
-MIT (see LICENSE).
+MIT (see [LICENSE](LICENSE)).

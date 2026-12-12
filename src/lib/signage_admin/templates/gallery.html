@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Images · Pi Web Kiosk{% endblock %}
+{% block content %}
+<h1>Image library</h1>
+<p class="lede">Images uploaded here can be picked for either screen's slideshow on the <a href="{{ url_for('screens') }}">Screens</a> page.</p>
+<section class="panel">
+  <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data" data-upload>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="drop" data-drop>
+      <strong>Drop images here, or choose files</strong>
+      <span class="hint">JPEG, PNG or WebP, up to {{ max_mb }} MB and 24 megapixels each. Images are fitted to 1920 × 1080, and hidden details such as location are removed.</span>
+      <input type="file" name="files" accept="image/jpeg,image/png,image/webp" multiple required>
+    </label>
+    <button>Upload</button>
+  </form>
+  <ul class="results" data-upload-results aria-live="polite"></ul>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>{{ lib|length }} image{{ "" if lib|length == 1 else "s" }}</h2></div>
+  {% if not lib %}<p>No images yet. Upload some above.</p>{% endif %}
+  <ul class="tiles">
+  {% for e in lib %}
+    <li>
+      <a class="thumb" href="{{ url_for('image', name=e.file) }}" target="_blank" rel="noopener" title="Open full size"><img src="{{ url_for('thumb', name=e.file) }}" alt="{{ e.original_name }}" loading="lazy"></a>
+      <div class="name" title="{{ e.original_name }}">{{ e.original_name }}</div>
+      <div class="meta">
+        <span class="hint">{% if used[e.file] %}<span class="tag">On {{ used[e.file]|join(" + ") }}</span>{% else %}{{ e.width }} × {{ e.height }}{% endif %}</span>
+        <form method="post" action="{{ url_for('delete', name=e.file) }}" data-confirm="{% if used[e.file] %}This image is in the slideshow on the {{ used[e.file]|join(' and ') }} screen. Delete it and remove it from the slideshow?{% else %}Delete {{ e.original_name }}?{% endif %}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="revision" value="{{ cfg.revision }}">
+          <button class="ghost-danger">Delete</button>
+        </form>
+      </div>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endblock %}

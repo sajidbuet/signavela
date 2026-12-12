@@ -1,0 +1,109 @@
+#!/usr/bin/python3
+"""Set the web admin password (run as root over SSH), the separate maintenance password for
+emergency SSH/VNC access (--maintenance), or clear login lockouts (--unlock).
+--stdin sets the admin password from the first line of standard input (for scripts).
+
+--unlock restarts signage-admin (sessions and web lockouts live in memory), clears the emergency
+access lockout, and lifts fail2ban bans of the admin and SSH."""
+import getpass
+import os
+import pwd
+import subprocess
+import sys
+
+sys.path.insert(0, "/opt/signage/lib")
+from signage import paths  # noqa: E402
+from signage_admin import auth  # noqa: E402
+
+
+def restart():
+    subprocess.run(["systemctl", "restart", "signage-admin.service"], check=False)
+
+
+def unlock():
+    restart()
+    try:
+        from signage import jsonio
+        with jsonio.file_lock(paths.REMOTE_STATE + ".lock"):
+            st = jsonio.read_json(paths.REMOTE_STATE) or {}
+            st.update(fails=[], locked_until=0, lockouts=[])
+            jsonio.atomic_write_json(paths.REMOTE_STATE, st, mode=0o600)
+    except Exception as e:
+        print("note: emergency-access lockout not cleared: %s" % e, file=sys.stderr)
+    subprocess.run(["fail2ban-client", "unban", "--all"],  # all jails: signage-admin and sshd
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    subprocess.run(["systemctl", "start", "signage-remote-access.service"], check=False)
+    print("Lockouts cleared: web logins (signage-admin restarted; everyone must log in again), "
+          "emergency access, and fail2ban bans.")
+    return 0
+
+
+def ask(what):
+    pw = getpass.getpass("New %s (at least %d characters): " % (what, auth.MIN_PASSWORD))
+    if len(pw) < auth.MIN_PASSWORD:
+        print("Too short.", file=sys.stderr)
+        return None
+    if getpass.getpass("Again: ") != pw:
+        print("The passwords do not match.", file=sys.stderr)
+        return None
+    return pw
+
+
+def maintenance():
+    pw = ask("maintenance password")
+    if pw is None:
+        return 1
+    admin = auth.read_hash()
+    if admin and auth.verify_password(pw, admin):
+        print("The maintenance password must be different from the admin password.", file=sys.stderr)
+        return 1
+    os.makedirs(os.path.dirname(paths.MAINT_PASSWORD_FILE), exist_ok=True)
+    fd = os.open(paths.MAINT_PASSWORD_FILE + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(auth.hash_password(pw) + "\n")
+    os.chown(paths.MAINT_PASSWORD_FILE + ".tmp", 0, 0)
+    os.chmod(paths.MAINT_PASSWORD_FILE + ".tmp", 0o600)
+    os.replace(paths.MAINT_PASSWORD_FILE + ".tmp", paths.MAINT_PASSWORD_FILE)
+    subprocess.run(["systemctl", "start", "signage-remote-access.service"], check=False)
+    print("Maintenance password set (root-only file %s)." % paths.MAINT_PASSWORD_FILE)
+    return 0
+
+
+def main(argv):
+    if os.geteuid() != 0:
+        print("Run with sudo.", file=sys.stderr)
+        return 1
+    if argv[:1] == ["--unlock"]:
+        return unlock()
+    if argv[:1] == ["--maintenance"]:
+        return maintenance()
+    if argv and argv != ["--stdin"]:
+        print("usage: sudo signage-admin-passwd [--maintenance | --unlock | --stdin]", file=sys.stderr)
+        return 2
+    if argv == ["--stdin"]:  # non-interactive: the password is the first line of standard input
+        pw = sys.stdin.readline().rstrip("\r\n")
+        if len(pw) < auth.MIN_PASSWORD:
+            print("Too short (at least %d characters)." % auth.MIN_PASSWORD, file=sys.stderr)
+            return 1
+    else:
+        pw = ask("admin password")
+    if pw is None:
+        return 1
+    try:
+        with open(paths.MAINT_PASSWORD_FILE, encoding="ascii") as f:
+            if auth.verify_password(pw, f.read().strip()):
+                print("The admin password must be different from the maintenance password.", file=sys.stderr)
+                return 1
+    except FileNotFoundError:
+        pass
+    auth.write_hash(auth.hash_password(pw))
+    u = pwd.getpwnam("signage-admin")
+    os.chown(paths.PASSWORD_FILE, u.pw_uid, u.pw_gid)
+    os.chmod(paths.PASSWORD_FILE, 0o600)
+    restart()
+    print("Admin password set. All web sessions have been ended.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

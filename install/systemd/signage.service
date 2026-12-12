@@ -1,0 +1,23 @@
+[Unit]
+Description=EEE Signage launcher (v5): Chromium kiosks, HDMI outputs, HDMI-CEC
+After=graphical.target network-online.target lightdm.service signage-http.service
+Wants=network-online.target signage-http.service
+Requires=lightdm.service
+
+[Service]
+Type=simple
+User=bueteee123
+Group=bueteee123
+SupplementaryGroups=signage
+UMask=0027
+WorkingDirectory=/opt/signage
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/home/bueteee123/.Xauthority
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /opt/signage/bin/signage-launcher
+Restart=always
+RestartSec=10
+KillMode=control-group
+
+[Install]
+WantedBy=graphical.target

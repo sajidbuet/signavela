@@ -1,0 +1,8 @@
+{
+  "_comment": "Emergency SSH/VNC from the web admin. baseline: what the service returns to when no emergency window is open: 'unchanged' (back to how it was before the window), 'off' (emergency-only: stopped and disabled), 'on'. units: the first one installed is used.",
+  "services": {
+    "ssh": {"label": "SSH (remote terminal)", "units": ["ssh.service", "ssh.socket"], "port": 22, "baseline": "unchanged"},
+    "vnc": {"label": "VNC (remote desktop)", "units": ["vncserver-x11-serviced.service", "wayvnc.service"], "port": 5900, "baseline": "unchanged"}
+  },
+  "max_minutes": 480
+}

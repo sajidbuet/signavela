@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Emergency access · Pi Web Kiosk{% endblock %}
+{% block head %}{% if waiting %}<meta http-equiv="refresh" content="2; url={{ url_for('emergency', req=rid, auto=1) }}">{% endif %}{% endblock %}
+{% block content %}
+<h1>Emergency access</h1>
+<p class="lede">Turn on SSH or remote desktop (VNC) for a limited time, so a technician can fix the Pi over the network. Access turns itself off when the time is up, and also after a restart once the time has passed.</p>
+
+{% if waiting %}<div class="msg warn" role="status">Waiting for the Pi to process the request…</div>
+{% elif result %}<div class="msg {{ 'ok' if result.ok else 'error' }}" role="status">{{ result.message }}</div>
+{% elif rid %}<div class="msg error">The Pi didn't process the request. The emergency-access service may not be running.</div>{% endif %}
+
+{% if not rs %}
+<section class="panel"><p class="warn-text">Emergency access isn't available: the Pi hasn't reported its status. Check that <code>signage-remote-access.timer</code> is running.</p></section>
+{% else %}
+{% if rs.locked_until %}<div class="msg error">Locked after wrong maintenance passwords until {{ fmt(rs.locked_until) }}. Turning access off still works.</div>{% endif %}
+{% if not rs.maintenance_password_set %}<div class="msg warn">No maintenance password is set yet. Someone with access to the Pi must run <code>sudo signage-admin-passwd --maintenance</code>.</div>{% endif %}
+
+<div class="split">
+{% for name, sv in rs.services.items() %}
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{{ sv.label }}</h2>
+      <span class="pill {{ 'on' if sv.active else ('off' if sv.installed else 'unknown') }}">{{ "On" if sv.active else ("Off" if sv.installed else "Not installed") }}</span>
+    </div>
+    {% if sv.until %}
+      <p>On until <b>{{ fmt(sv.until) }}</b>{% if sv.opened_from %}, opened from {{ sv.opened_from }}{% endif %}.</p>
+      <form method="post" action="{{ url_for('emergency_disable') }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="service" value="{{ name }}">
+        <button class="danger">Turn off now</button>
+      </form>
+    {% elif not sv.installed %}
+      <p class="hint">Not installed on the Pi, so it can't be turned on from here.</p>
+    {% else %}
+      {% if sv.active %}<p class="hint">Already running as part of the Pi's normal setup. Opening a window here keeps it on and records who asked.</p>{% endif %}
+      <form method="post" action="{{ url_for('emergency_enable') }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="service" value="{{ name }}">
+        <label>Turn on for
+          <select name="minutes">{% for m in durations %}<option value="{{ m }}" {% if m == 120 %}selected{% endif %}>{{ (m ~ " minutes") if m < 60 else ((m // 60) ~ " hour" ~ ("" if m == 60 else "s")) }}</option>{% endfor %}</select></label>
+        <label>Reason <span class="hint">(kept in the activity log)</span> <input type="text" name="note" maxlength="200" required></label>
+        <label>Maintenance password <span class="hint">(not the admin password)</span>
+          <input type="password" name="maintenance_password" autocomplete="off" required></label>
+        <button>Turn on {{ name|upper }}</button>
+      </form>
+    {% endif %}
+    <p class="hint">Port {{ sv.port }}, reachable only from the allowed networks.{% if sv.baseline == "off" %} Normally off.{% elif sv.baseline == "on" %} Normally on.{% endif %}</p>
+  </section>
+{% endfor %}
+</div>
+<p class="hint">Three wrong maintenance passwords lock this page for an hour, and each further lockout doubles it, up to a day. Every request is recorded in the activity log.</p>
+{% endif %}
+{% endblock %}

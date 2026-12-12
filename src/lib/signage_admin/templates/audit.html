@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Activity · Pi Web Kiosk{% endblock %}
+{% block content %}
+<h1>Activity</h1>
+<p class="lede">Log-ins and changes, newest first.</p>
+<section class="panel">
+{% if lines %}
+<div class="table-wrap"><table class="audit">
+  <tr><th>Time</th><th>From</th><th>Action</th><th>Details</th></tr>
+  {% for l in lines %}<tr><td>{{ l.time }}</td><td>{{ l.ip }}</td><td>{{ l.action }}</td><td class="detail">{{ l.detail }}</td></tr>{% endfor %}
+</table></div>
+{% else %}<p>No activity yet.</p>{% endif %}
+</section>
+{% endblock %}

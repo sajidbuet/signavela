@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}System · Pi Web Kiosk{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="60; url={{ url_for('system', auto=1) }}">{% endblock %}
+{% block content %}
+<h1>System</h1>
+<p class="lede">Health of the Raspberry Pi that runs the screens. This page updates every minute.</p>
+<section class="panel" id="system">
+  <h2>Raspberry Pi</h2>
+  {% set na = "Not available" %}
+  {% set mem = sys.memory %}
+  <dl class="facts">
+    <dt>Raspberry Pi</dt><dd>{{ sys.model or na }}</dd>
+    <dt>Operating system</dt><dd>{{ sys.os or na }}{% if sys.cpu.arch %} ({{ sys.cpu.arch }}){% endif %}</dd>
+    <dt>Memory</dt><dd>{% if mem.total_mb %}<span{% if mem.available_pct is not none and mem.available_pct < 10 %} class="warn-text"{% endif %}>{{ "{:,}".format(mem.available_mb) }} MB available</span> of {{ "{:,}".format(mem.total_mb) }} MB ({{ mem.available_pct }}% free){% else %}{{ na }}{% endif %}</dd>
+    <dt>CPU temperature</dt><dd>{% if sys.temp_c is not none %}<span{% if sys.temp_c >= sys.temp_warn %} class="warn-text"{% endif %}>{{ sys.temp_c }} °C</span>{% if sys.temp_c >= sys.temp_warn %}, hot enough to slow down; check ventilation{% endif %}{% else %}{{ na }}{% endif %}</dd>
+    <dt>Power</dt><dd>{% set th = sys.throttled %}{% if th is none %}{{ na }}
+      {% elif th.now %}<span class="warn-text">Now: {{ th.now|join(", ") }}.</span> Check the power supply and cable.
+      {% elif th.past %}OK now; <span class="warn-text">{{ th.past|join(", ") }} happened since the last start</span>
+      {% else %}No under-voltage or throttling since the last start{% endif %}</dd>
+    <dt>Storage</dt><dd>{% if sys.disk %}<span{% if sys.disk.free_gb < 1 %} class="warn-text"{% endif %}>{{ sys.disk.free_gb }} GB free</span> of {{ sys.disk.total_gb }} GB ({{ sys.disk.used_pct }}% used){% if sys.storage %}; {{ sys.storage }}{% endif %}{% else %}{{ na }}{% endif %}</dd>
+    <dt>Running for</dt><dd>{% if sys.uptime %}{{ sys.uptime }} (started {{ fmt(sys.boot) }}){% else %}{{ na }}{% endif %}</dd>
+    <dt>Pi address</dt><dd>{{ (st.ip or [])|join(", ") or "—" }}</dd>
+    <dt>Last report</dt><dd>{{ fmt(st.heartbeat_at) }}</dd>
+  </dl>
+  <details class="more" open>
+    <summary>Software and processor</summary>
+    <dl class="facts">
+      <dt>Hostname</dt><dd>{{ sys.hostname }}</dd>
+      <dt>Kernel</dt><dd>{{ sys.kernel or na }}</dd>
+      <dt>Processor</dt><dd>{{ sys.cpu.cores or "?" }} cores{% if sys.cpu.mhz %}, {{ sys.cpu.mhz }} MHz now{% endif %}{% if sys.cpu.load %}; load {{ sys.cpu.load|join(" / ") }} (1 / 5 / 15 min){% endif %}</dd>
+      <dt>Swap</dt><dd>{% if mem.swap_total_mb is not none %}{{ "{:,}".format(mem.swap_free_mb) }} MB free of {{ "{:,}".format(mem.swap_total_mb) }} MB{% else %}{{ na }}{% endif %}</dd>
+      <dt>Browser</dt><dd>{{ st.browser_version or na }}</dd>
+      <dt>Clock</dt><dd>{% if st.clock_synced %}Synchronised{% elif st.clock_synced is sameas false %}<span class="warn-text">Not synchronised</span>; the schedule may be wrong{% else %}{{ na }}{% endif %}</dd>
+      <dt>Python</dt><dd>{{ sys.python }}</dd>
+    </dl>
+  </details>
+</section>
+{% endblock %}

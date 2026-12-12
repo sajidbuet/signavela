@@ -4,3 +4,12 @@ config/config.json
 offline/
 *.lock
 tmp/
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+# generated / runtime data
+**/cache/builds/
+**/cache/current
+**/state/
+*.bak.*

@@ -1,0 +1,17 @@
+[Unit]
+Description=Limit the signage web admin port to allowed networks
+DefaultDependencies=no
+After=local-fs.target nftables.service
+Before=network-pre.target shutdown.target signage-admin.service
+Wants=network-pre.target
+Conflicts=shutdown.target
+# Debian's nftables.service flushes the whole ruleset on (re)start: re-apply after it.
+PartOf=nftables.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/python3 /opt/signage/bin/signage-firewall
+
+[Install]
+WantedBy=multi-user.target

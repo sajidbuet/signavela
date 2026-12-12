@@ -1,0 +1,11 @@
+[Unit]
+Description=End emergency remote access windows on time (also after a reboot)
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=10s
+Unit=signage-remote-access.service
+
+[Install]
+WantedBy=timers.target

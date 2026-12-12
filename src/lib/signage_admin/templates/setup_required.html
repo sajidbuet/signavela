@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Setup needed · Pi Web Kiosk{% endblock %}
+{% block content %}
+<section class="panel narrow">
+  <h1>Set the admin password first</h1>
+  <p>Someone with SSH access to the Pi must run:</p>
+  <pre>sudo signage-admin-passwd</pre>
+  <p>Then reload this page.</p>
+</section>
+{% endblock %}

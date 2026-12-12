@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Screens · Pi Web Kiosk{% endblock %}
+{% block content %}
+<h1>Screens</h1>
+<p class="lede">Choose what each TV shows: a website, or a slideshow of images from the image library.</p>
+{% for s in SCREENS %}{% set sc = cfg.screens[s] %}
+<section class="panel" id="{{ s }}">
+  <h2>{{ s|capitalize }} screen</h2>
+  <form method="post" action="{{ url_for('screen_save', screen=s) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="revision" value="{{ cfg.revision }}">
+    <fieldset class="seg">
+      <legend>Show</legend>
+      <div class="seg-track">
+        <label><input type="radio" name="mode" value="web" {% if sc.mode == "web" %}checked{% endif %}><span>Website</span></label>
+        <label><input type="radio" name="mode" value="gallery" {% if sc.mode == "gallery" %}checked{% endif %}><span>Image slideshow</span></label>
+      </div>
+    </fieldset>
+    <label>Website address
+      <input type="url" name="url" value="{{ sc.url }}" maxlength="2048" required data-check-url spellcheck="false">
+    </label>
+    <p class="hint" data-url-result>{% if sc.mode == "gallery" %}Kept for when you switch back to the website.{% endif %}</p>
+    <label class="check"><input type="checkbox" name="rebuild" value="1" checked> Also save a new offline copy of the website</label>
+    <div class="actions"><button>Save {{ s }} screen</button></div>
+  </form>
+
+  <h3 id="{{ s }}-window">Scheduled slideshow</h3>
+  {% set w = sc.slideshow_window %}{% set ws = windows[s] %}
+  {% if w and ws in ("active", "upcoming") %}
+    <div class="msg {{ 'ok' if ws == 'active' else 'warn' }}">
+      <div>{% if ws == "active" %}Showing the slideshow now, until <b>{{ fmt(w.end) }}</b>.{% else %}The slideshow starts <b>{{ fmt(w.start) }}</b> and ends <b>{{ fmt(w.end) }}</b>.{% endif %}
+        Then the screen goes back to the {{ "website" if sc.mode == "web" else "slideshow (its normal setting)" }}.{% if w.note %} Note: {{ w.note }}{% endif %}
+        <form method="post" action="{{ url_for('screen_window_clear', screen=s) }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ cfg.revision }}"> <button class="small quiet">Cancel scheduled slideshow</button></form>
+      </div>
+    </div>
+  {% endif %}
+  <p class="hint">Show the slideshow below between two dates and times, then switch back automatically.{% if sc.mode == "gallery" %} This screen already shows the slideshow all the time; switch it to Website above for this to make a difference.{% endif %}</p>
+  <form method="post" action="{{ url_for('screen_window', screen=s) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ cfg.revision }}">
+    <div class="row">
+      <label>Start <input type="datetime-local" name="start" step="60" required value="{{ (w.start[:16] if w and ws != 'ended' else '') }}"></label>
+      <label>End <input type="datetime-local" name="end" step="60" min="{{ min_dt }}" required value="{{ (w.end[:16] if w and ws != 'ended' else '') }}"></label>
+      <label class="grow">Note <span class="hint">(optional)</span> <input type="text" name="note" maxlength="{{ MAX_NOTE }}" value="{{ w.note if w and ws != 'ended' else '' }}"></label>
+    </div>
+    <button>{{ "Change scheduled slideshow" if w and ws in ("active", "upcoming") else "Schedule slideshow" }}</button>
+  </form>
+
+  <h3 id="{{ s }}-gallery">Slideshow for the {{ s }} screen</h3>
+  {% if not ordered[s] %}
+    <p>The image library is empty. <a href="{{ url_for('gallery') }}">Upload images</a> first, then pick them here.</p>
+  {% else %}
+  <form method="post" action="{{ url_for('screen_gallery', screen=s) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="revision" value="{{ cfg.revision }}">
+    <p class="hint">Tick the images to show. They play in the numbered order; use the arrows to move one up or down.</p>
+    <ol class="pick" data-orderable>
+      {% for e in ordered[s] %}{% set on = e.file in sc.gallery.images %}
+      <li class="{{ 'picked' if on }}">
+        <span class="pos" aria-hidden="true"></span>
+        <label><input type="checkbox" name="images" value="{{ e.file }}" {% if on %}checked{% endif %}>
+          <span class="thumb"><img src="{{ url_for('thumb', name=e.file) }}" alt="" loading="lazy"></span>
+          <span class="fname">{{ e.original_name }}</span></label>
+        <span class="order"><button type="button" class="small quiet" data-up aria-label="Move {{ e.original_name }} up">↑</button><button type="button" class="small quiet" data-down aria-label="Move {{ e.original_name }} down">↓</button></span>
+      </li>
+      {% endfor %}
+    </ol>
+    <div class="row">
+      <label>Seconds per image <input type="number" name="slide_seconds" min="{{ slide_min }}" max="{{ slide_max }}" value="{{ sc.gallery.slide_seconds }}" required></label>
+      <button>Save slideshow</button>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

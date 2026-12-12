@@ -1,0 +1,8 @@
+#!/usr/bin/python3
+"""Root helper for emergency SSH/VNC windows requested from the web admin (see signage/remote.py)."""
+import sys
+
+sys.path.insert(0, "/opt/signage/lib")
+from signage.remote import main  # noqa: E402
+
+sys.exit(main(sys.argv[1:]))

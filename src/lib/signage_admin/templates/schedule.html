@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Schedule · Pi Web Kiosk{% endblock %}
+{% block content %}
+<h1>Schedule</h1>
+<p class="state">
+  <span class="pill {{ decision.state }}">{{ "On" if decision.state == "on" else "Off" }}</span>
+  <span>Next change {{ fmt(decision.next_change) }}.</span>
+</p>
+<p class="lede">A temporary override comes first, then exception dates, then public holidays (if turned on), then the weekly schedule.</p>
+
+<section class="panel" id="override">
+  <h2>Temporary override</h2>
+  {% set ov = cfg.schedule.override %}
+  {% if ov and decision.reason == "override" %}
+    <p>Screens kept <b>{{ ov.state }}</b> until {{ fmt(ov.until) }}{% if ov.note %} ({{ ov.note }}){% endif %}.</p>
+    <form method="post" action="{{ url_for('override_cancel') }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ cfg.revision }}">
+      <button class="quiet">Cancel override</button>
+    </form>
+  {% else %}
+  <p class="hint">Keep the screens on or off regardless of the schedule, for up to 7 days. It survives restarts.</p>
+  <form method="post" action="{{ url_for('override_set') }}" class="row">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ cfg.revision }}">
+    <label>Keep screens <select name="state"><option value="on">On</option><option value="off">Off</option></select></label>
+    <label>Until <input type="datetime-local" name="until" min="{{ min_until }}" max="{{ max_until }}" required></label>
+    <label class="grow">Note <span class="hint">(optional)</span> <input type="text" name="note" maxlength="{{ MAX_NOTE }}"></label>
+    <button>Start override</button>
+  </form>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Weekly schedule</h2>
+  <form method="post" action="{{ url_for('schedule_weekly') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ cfg.revision }}">
+    <ul class="days">
+      {% for d in DAYS %}{% set w = cfg.schedule.weekly[d] %}
+      <li class="{{ 'closed' if not w }}" data-day>
+        <span><b>{{ DAY_NAMES[d] }}</b></span>
+        <label class="switch"><input type="checkbox" name="{{ d }}_on" value="1" {% if w %}checked{% endif %} aria-label="Screens on on {{ DAY_NAMES[d] }}"><span class="knob"></span><span data-switch-text>{{ "On" if w else "Off" }}</span></label>
+        <span class="times">
+          <select name="{{ d }}_from" aria-label="{{ DAY_NAMES[d] }} on at">{% for t in TIMES[:-1] %}<option {% if (w and w[0] == t) or (not w and t == "08:00") %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+          to
+          <select name="{{ d }}_to" aria-label="{{ DAY_NAMES[d] }} off at">{% for t in TIMES[1:] %}<option {% if (w and w[1] == t) or (not w and t == "19:00") %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="hint">The Pi restarts every day at 07:30, so the screens are blank for 1–2 minutes then.</p>
+    <button>Save weekly schedule</button>
+  </form>
+</section>
+
+<section class="panel" id="exceptions">
+  <h2>Exception dates</h2>
+  <p class="hint">Turn the screens on for an event on a day they're normally off, or off for a holiday.</p>
+  {% if cfg.schedule.exceptions %}
+  <div class="table-wrap"><table>
+    <tr><th>Date</th><th>Screens</th><th>Hours</th><th>Note</th><th><span class="hint">Remove</span></th></tr>
+    {% for e in cfg.schedule.exceptions %}
+    <tr class="{% if e.date < today %}past{% endif %}">
+      <td>{{ e.date }}</td>
+      <td><span class="pill {{ e.type }}">{{ "On" if e.type == "on" else "Off" }}</span></td>
+      <td>{% if e.type == "on" %}{{ (e.hours or ["08:00","19:00"])|join("–") }}{% else %}—{% endif %}</td>
+      <td>{{ e.note }}</td>
+      <td><form method="post" action="{{ url_for('exception_delete', date=e.date) }}" data-confirm="Remove the exception for {{ e.date }}?">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ cfg.revision }}">
+        <button class="ghost-danger" aria-label="Remove {{ e.date }}">Remove</button></form></td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p>No exception dates yet.</p>{% endif %}
+  <h3>Add an exception</h3>
+  <form method="post" action="{{ url_for('exception_add') }}" data-exception>
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ cfg.revision }}">
+    <div class="row">
+      <label>Date <input type="date" name="date" min="{{ today }}" required></label>
+      <label>Screens <select name="type" data-type><option value="on">On (e.g. an event)</option><option value="off">Off (e.g. a holiday)</option></select></label>
+      <label class="grow">Note <span class="hint">(optional)</span> <input type="text" name="note" maxlength="{{ MAX_NOTE }}"></label>
+    </div>
+    <div class="row" data-hours>
+      <label class="check"><input type="checkbox" name="custom_hours" value="1" data-custom> Use other hours than 08:00–19:00</label>
+    </div>
+    <div class="row" data-hours-pick>
+      <label>From <select name="from">{% for t in TIMES[:-1] %}<option {% if t == "08:00" %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+      <label>To <select name="to">{% for t in TIMES[1:] %}<option {% if t == "19:00" %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    </div>
+    <button>Add exception</button>
+  </form>
+  <p class="hint">Dates older than 90 days are removed automatically.</p>
+</section>
+<section class="panel" id="holidays">
+  <h2>Public holidays</h2>
+  <p>Keep the screens off on public holidays, using an online holiday calendar. The Pi downloads it once a day and keeps the last copy, so holidays still apply when it is offline.</p>
+  <form method="post" action="{{ url_for('holidays_save') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ cfg.revision }}">
+    <label class="check"><input type="checkbox" name="enabled" value="1" {% if hol.enabled %}checked{% endif %}> Turn the screens off on public holidays</label>
+    <label>Calendar address <span class="hint">(iCalendar .ics, or a JSON list of dates)</span>
+      <input type="url" name="url" value="{{ hol.url }}" maxlength="2048"></label>
+    <p class="hint">{% if hol.is_default %}This is Google's public “Holidays in Bangladesh” calendar. It is not an official government source, and dates marked tentative (Eid, Puja) may change: check the list below against the official notice each year.{% else %}Leave empty to go back to Google's public “Holidays in Bangladesh” calendar.{% endif %}</p>
+    <label class="check"><input type="checkbox" name="observances" value="1" {% if hol.observances %}checked{% endif %}> Also count observances (days the calendar marks as not a public holiday, such as Valentine's Day)</label>
+    <button>Save holiday settings</button>
+  </form>
+  {% if hol.enabled %}
+  <dl class="facts">
+    <dt>Last download</dt><dd>{% if hol.status.checked_at %}{{ fmt(hol.status.checked_at) }}{% if hol.status.ok %}: {{ hol.status.message }}{% else %}: <span class="warn-text">failed ({{ hol.status.message }})</span>{% if hol.updated_at %}. The copy from {{ fmt(hol.updated_at) }} is still used{% endif %}{% endif %}{% else %}Not yet{% endif %}</dd>
+    <dt>List changed</dt><dd>{{ fmt(hol.updated_at) }}</dd>
+  </dl>
+  <form method="post" action="{{ url_for('holidays_refresh') }}" class="actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="quiet">Download again now</button>
+  </form>
+  {% if hol.upcoming %}
+  <h3>Next holidays</h3>
+  <ul class="holidays">
+    {% for h in hol.upcoming %}<li><span class="date">{{ h.day }}</span> <span>{{ h.name }}</span>{% if h.kept_on %} <span class="ok-text">(screens on: exception)</span>{% endif %}</li>{% endfor %}
+  </ul>
+  <p class="hint">To keep the screens on during one of these days, add an “On” exception for that date above.</p>
+  {% elif hol.updated_at %}<p>No upcoming holidays in the calendar.</p>{% endif %}
+  {% endif %}
+</section>
+{% endblock %}

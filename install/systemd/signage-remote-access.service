@@ -1,0 +1,10 @@
+[Unit]
+Description=EEE Signage emergency remote access (SSH/VNC) windows
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/signage/bin/signage-remote-access
+PrivateTmp=yes
+ProtectHome=yes
+UMask=0077

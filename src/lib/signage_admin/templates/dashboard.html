@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Pi Web Kiosk{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="{{ 8 if request.args.get('soon') else 30 }}; url={{ url_for('dashboard', auto=1) }}">{% endblock %}
+{% block content %}
+{% if config_problem %}<div class="msg error">The settings file on the Pi is damaged ({{ config_problem }}). This page shows the last good settings. Saving any change, or restoring a version under History, repairs it.</div>{% endif %}
+{% if stale %}<div class="msg warn">The display controller hasn't reported for over 3 minutes. The screens may still be running; if this stays, restart the Pi.</div>{% endif %}
+{% if st.config_error %}<div class="msg error">The display controller rejected the saved settings: {{ st.config_error }}. The screens keep the last good settings.</div>{% endif %}
+{% if st.clock_synced == false %}<div class="msg warn">The Pi's clock isn't synchronised yet, so the screens keep their current on/off state.</div>{% endif %}
+
+{% set d = applied or decision %}
+<h1>Right now</h1>
+<p class="state">
+  <span class="pill {{ d.state if d.state in ('on', 'off') else 'unknown' }}">{{ "On" if d.state == "on" else ("Off" if d.state == "off" else "Unknown") }}</span>
+  <span>{{ REASON_TEXT.get(d.reason, d.reason) }}{% if d.note %}: {{ d.note }}{% endif %}{% if d.next_change %}. Next change {{ fmt(d.next_change) }}{% endif %}.</span>
+</p>
+{% if not applied %}<p class="hint">Worked out from the saved schedule; the display controller hasn't confirmed it.</p>
+{% elif applied.state != decision.state %}<p class="hint">The saved settings say {{ decision.state }}; the screens follow within a minute.</p>{% endif %}
+
+<div class="wall">
+{% for s in SCREENS %}
+  {% set sc = cfg.screens[s] %}{% set ss = (st.screens or {}).get(s, {}) %}{% set tv = (st.tv or {}).get(s, "unknown") %}
+  {% set mode = eff[s] %}{% set win = sc.slideshow_window if windows[s] in ("active", "upcoming") else none %}
+  {% set showing = ss.showing or ("gallery" if mode == "gallery" else "live") %}
+  <figure class="tv" id="{{ s }}">
+    <div class="tv-bezel">
+      {% set shot = shots.get(s) %}
+      {% if d.state == "on" and shot %}
+        <div class="tv-screen is-gallery"><img src="{{ url_for('screenshot', screen=s, v=shot.v) }}" alt="Picture of what the {{ s }} screen showed at {{ shot.hm }}"></div>
+      {% elif d.state == "off" %}
+        <div class="tv-screen is-off" role="img" aria-label="{{ s|capitalize }} screen is off"><div class="tv-host">{{ host(sc.url) if mode == "web" else "Gallery" }}</div></div>
+      {% elif mode == "gallery" and first_image[s] %}
+        <div class="tv-screen is-gallery"><img src="{{ url_for('thumb', name=first_image[s]) }}" alt="First gallery image on the {{ s }} screen"></div>
+      {% elif mode == "gallery" %}
+        <div class="tv-screen is-empty"><div class="tv-host">No images selected</div></div>
+      {% else %}
+        <div class="tv-screen{% if showing == 'cache' %} is-cache{% endif %}">
+          <div class="tv-host">{{ host(sc.url) }}</div>
+          {% if path(sc.url) %}<div class="tv-path">{{ path(sc.url) }}</div>{% endif %}
+        </div>
+      {% endif %}
+      <span class="tv-led {{ 'on' if tv in ('on', 'to-on') else ('standby' if tv in ('standby', 'to-standby') else 'unknown') }}" title="TV: {{ TV_TEXT.get(tv, tv) }}"></span>
+    </div>
+    <div class="tv-stand" aria-hidden="true"></div>
+    <figcaption>
+      <div class="tv-title"><h2>{{ s|capitalize }} screen</h2><a href="{{ url_for('screens') }}#{{ s }}">Change</a></div>
+      <ul class="tv-lines">
+        <li class="tv-meta">
+          <span>{% if d.state == "off" %}Screens off{% else %}{{ SHOWING_TEXT.get(showing, showing) }}{% if showing == "gallery" %}, {{ sc.gallery.images|length }} image{{ "" if sc.gallery.images|length == 1 else "s" }}, {{ sc.gallery.slide_seconds }} s each{% endif %}{% endif %}</span>
+          <span>TV: {{ TV_TEXT.get(tv, tv) if tv not in ("no-reply", "unknown") else ("no answer" if tv == "no-reply" else "unknown") }}</span>
+          {% if d.state == "on" and shot %}<span>Preview {{ shot.hm }}</span>{% endif %}
+        </li>
+        {% if tv == "no-reply" %}<li class="hint">The TV doesn't answer HDMI-CEC; check its CEC setting, or use its remote.{% if d.state == "on" and shot %} The preview shows the browser, which may not be on the TV.{% endif %}</li>{% endif %}
+        {% if win %}<li>{% if windows[s] == "active" %}Scheduled slideshow until {{ fmt(win.end) }}, then back to the {{ "website" if sc.mode == "web" else "slideshow" }}{% else %}Scheduled slideshow from {{ fmt(win.start) }} to {{ fmt(win.end) }}{% endif %}{% if win.note %} ({{ win.note }}){% endif %}</li>{% endif %}
+        {% if mode == "web" and ss.cache_matches_url == false %}<li class="warn-text">No offline copy of this address yet. <a href="{{ url_for('cache') }}">Make one</a></li>{% endif %}
+        {% set hold = (st.tv_hold or {}).get(s) %}
+        {% if hold %}<li class="warn-text">TV turned {{ hold }} by hand; the schedule takes over again {{ "at " ~ fmt(d.next_change) if d.next_change else "at the next change" }}.</li>{% endif %}
+      </ul>
+      {% set tv_on = tv in ("on", "to-on") %}
+      <div class="tv-controls">
+        <form method="post" action="{{ url_for('screen_control', screen=s) }}"{% if tv_on %} data-confirm="Turn the {{ s }} TV off now? It stays off until the next scheduled change."{% endif %}>
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="{{ 'tv-off' if tv_on else 'tv-on' }}">
+          <button class="small power {{ 'is-on' if tv_on else 'is-off' }}" aria-label="{{ 'Turn the ' ~ s ~ ' TV off' if tv_on else 'Turn the ' ~ s ~ ' TV on' }}"><span class="power-icon" aria-hidden="true">⏻</span> {{ "Turn TV off" if tv_on else "Turn TV on" }}</button>
+        </form>
+        <form method="post" action="{{ url_for('screen_control', screen=s) }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="reload">
+          <button class="small quiet" title="Reload the web page in this TV's browser">Reload page</button>
+        </form>
+        <form method="post" action="{{ url_for('screen_control', screen=s) }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="picture">
+          <button class="small quiet" title="Take a new preview picture of this screen for this page">Refresh preview</button>
+        </form>
+      </div>
+    </figcaption>
+  </figure>
+{% endfor %}
+</div>
+
+<section class="panel">
+  <div class="panel-head"><h2>Next 7 days</h2><a href="{{ url_for('schedule_page') }}">Edit schedule</a></div>
+  <div class="week-scale" aria-hidden="true"><span></span><div><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div><span></span></div>
+  <ol class="week">
+  {% for w in week %}
+    <li class="{{ 'today' if w.today }}">
+      <span class="day">{{ "Today" if w.today else w.name }}<small>{{ w.date }}</small></span>
+      <span class="track" role="img" aria-label="{{ w.name }}: {{ w.hours }}">
+        {% if w.on is not none %}<span class="band{{ ' exception' if w.exception }}" data-left="{{ (w.on / 14.4)|round(2) }}" data-width="{{ ((w.off - w.on) / 14.4)|round(2) }}"></span>{% endif %}
+        {% if w.today %}<span class="now" data-left="{{ (now_min / 14.4)|round(2) }}"></span>{% endif %}
+      </span>
+      <span class="hours">{{ w.hours }}</span>
+      {% if w.exception %}<span class="note">Exception{% if w.note %}: {{ w.note }}{% endif %}</span>
+      {% elif w.holiday %}<span class="note">Public holiday: {{ w.note }}</span>{% endif %}
+    </li>
+  {% endfor %}
+  </ol>
+  {% if d.reason == "override" %}
+  <div class="msg warn">Temporary override: screens kept {{ d.state }} until {{ fmt(d.until) }}{% if d.note %} ({{ d.note }}){% endif %}. The bars above show the normal schedule.
+    <form method="post" action="{{ url_for('override_cancel') }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ cfg.revision }}"> <button class="small quiet">Cancel override</button></form>
+  </div>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Offline copy and settings</h2><a href="{{ url_for('system') }}">System details</a></div>
+  <dl class="facts">
+    <dt>Offline copy</dt><dd>{{ fmt((st.cache or {}).built_at) }}{% if pending %}, rebuild queued{% elif build.state == "running" %}, rebuilding now{% elif build.state == "failed" %}, <span class="warn-text">last rebuild failed</span>{% endif %}</dd>
+    <dt>Automatic saving</dt><dd><a href="{{ url_for('cache', _anchor='auto') }}">{{ auto.text }}</a>{% if auto.next %}, next {{ fmt(auto.next) }}{% endif %}</dd>
+    <dt>Settings</dt><dd>Version {{ cfg.revision }} saved{% if st.config_revision and st.config_revision != cfg.revision %}, version {{ st.config_revision }} in use (updating){% endif %}</dd>
+  </dl>
+</section>
+{% endblock %}
