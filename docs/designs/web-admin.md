@@ -590,7 +590,7 @@ no build has started since, it was not already requested for that slot (`cache/a
 schedule was saved before that slot, it drops the normal rebuild request file. A slot missed while
 the Pi was off is caught up once. The admin page warns that every automatic save rewrites the copy
 on the SD card and recommends weekly or monthly at a time the screens are off. The panel title is
-now "Pi Web Kiosk" (to be published as github.com/sajidbuet/pi-web-kiosk); unit and path names are
+now "Pi Web Kiosk" (published as github.com/sajidbuet/signavela; the repository was first named pi-web-kiosk); unit and path names are
 unchanged.
 
 ### System tab, screen previews, public holidays (2026-12-12)
