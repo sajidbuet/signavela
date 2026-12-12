@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Dashboard · Pi Web Kiosk{% endblock %}
+{% block title %}Dashboard · Signavela{% endblock %}
 {% block head %}<meta http-equiv="refresh" content="{{ 8 if request.args.get('soon') else 30 }}; url={{ url_for('dashboard', auto=1) }}">{% endblock %}
 {% block content %}
 {% if config_problem %}<div class="msg error">The settings file on the Pi is damaged ({{ config_problem }}). This page shows the last good settings. Saving any change, or restoring a version under History, repairs it.</div>{% endif %}
@@ -13,6 +13,22 @@
   <span class="pill {{ d.state if d.state in ('on', 'off') else 'unknown' }}">{{ "On" if d.state == "on" else ("Off" if d.state == "off" else "Unknown") }}</span>
   <span>{{ REASON_TEXT.get(d.reason, d.reason) }}{% if d.note %}: {{ d.note }}{% endif %}{% if d.next_change %}. Next change {{ fmt(d.next_change) }}{% endif %}.</span>
 </p>
+{% set ov = cfg.schedule.override %}
+{% if ov and ov.state == "on" and d.reason == "override" %}
+<form method="post" action="{{ url_for('override_cancel') }}" class="keep-on">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ cfg.revision }}">
+  <input type="hidden" name="return" value="dashboard">
+  <span>Kept on until <strong>{{ fmt(ov.until) }}</strong>.</span>
+  <button class="quiet small" data-confirm="Stop keeping the screens on? They follow the normal schedule again, which may switch them off now.">End now</button>
+</form>
+{% else %}
+<form method="post" action="{{ url_for('keep_on') }}" class="keep-on">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ cfg.revision }}">
+  <label for="keep-until">Keep the screens on until</label>
+  <input type="time" id="keep-until" name="until" value="{{ keep_default }}" step="900" required>
+  <button class="small">Keep on</button>
+</form>
+{% endif %}
 {% if not applied %}<p class="hint">Worked out from the saved schedule; the display controller hasn't confirmed it.</p>
 {% elif applied.state != decision.state %}<p class="hint">The saved settings say {{ decision.state }}; the screens follow within a minute.</p>{% endif %}
 

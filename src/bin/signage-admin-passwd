@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """Set the web admin password (run as root over SSH), the separate maintenance password for
 emergency SSH/VNC access (--maintenance), or clear login lockouts (--unlock).
---stdin sets the admin password from the first line of standard input (for scripts).
+--stdin reads the new password from the first line of standard input instead of asking (for
+scripts); it works with --maintenance too.
 
 --unlock restarts signage-admin (sessions and web lockouts live in memory), clears the emergency
 access lockout, and lifts fail2ban bans of the admin and SSH."""
@@ -38,6 +39,14 @@ def unlock():
     return 0
 
 
+def from_stdin():
+    pw = sys.stdin.readline().rstrip("\r\n")
+    if len(pw) < auth.MIN_PASSWORD:
+        print("Too short (at least %d characters)." % auth.MIN_PASSWORD, file=sys.stderr)
+        return None
+    return pw
+
+
 def ask(what):
     pw = getpass.getpass("New %s (at least %d characters): " % (what, auth.MIN_PASSWORD))
     if len(pw) < auth.MIN_PASSWORD:
@@ -49,8 +58,8 @@ def ask(what):
     return pw
 
 
-def maintenance():
-    pw = ask("maintenance password")
+def maintenance(stdin=False):
+    pw = from_stdin() if stdin else ask("maintenance password")
     if pw is None:
         return 1
     admin = auth.read_hash()
@@ -75,18 +84,12 @@ def main(argv):
         return 1
     if argv[:1] == ["--unlock"]:
         return unlock()
-    if argv[:1] == ["--maintenance"]:
-        return maintenance()
+    if argv in (["--maintenance"], ["--maintenance", "--stdin"], ["--stdin", "--maintenance"]):
+        return maintenance(stdin="--stdin" in argv)
     if argv and argv != ["--stdin"]:
-        print("usage: sudo signage-admin-passwd [--maintenance | --unlock | --stdin]", file=sys.stderr)
+        print("usage: sudo signage-admin-passwd [--maintenance] [--stdin] | --unlock", file=sys.stderr)
         return 2
-    if argv == ["--stdin"]:  # non-interactive: the password is the first line of standard input
-        pw = sys.stdin.readline().rstrip("\r\n")
-        if len(pw) < auth.MIN_PASSWORD:
-            print("Too short (at least %d characters)." % auth.MIN_PASSWORD, file=sys.stderr)
-            return 1
-    else:
-        pw = ask("admin password")
+    pw = from_stdin() if argv == ["--stdin"] else ask("admin password")
     if pw is None:
         return 1
     try:

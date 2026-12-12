@@ -1,1 +1,1 @@
-"""Pi Web Kiosk web admin."""
+"""Signavela web admin."""

@@ -24,13 +24,13 @@ id "$LAUNCH_USER" >/dev/null 2>&1 || { echo "user $LAUNCH_USER missing" >&2; exi
 
 if [ "$DO_APT" -eq 1 ]; then
   log "installing packages"
-  apt-get update -q
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+  apt-get -o DPkg::Lock::Timeout=600 update -q
+  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y -q --no-install-recommends \
     python3 python3-flask python3-pil gunicorn avahi-daemon nftables wget xdotool wmctrl \
     v4l-utils x11-xserver-utils openssl fail2ban python3-systemd
   # optional (cursor hiding); the package name differs between Debian releases
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends unclutter 2>/dev/null \
-    || DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends unclutter-xfixes 2>/dev/null \
+  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y -q --no-install-recommends unclutter 2>/dev/null \
+    || DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y -q --no-install-recommends unclutter-xfixes 2>/dev/null \
     || log "unclutter not installed (cursor stays visible)"
 fi
 log "OS: $(. /etc/os-release && echo "$PRETTY_NAME"), $(python3 --version), kernel $(uname -r), model: $(tr -d '\0' </proc/device-tree/model 2>/dev/null || echo ?)"

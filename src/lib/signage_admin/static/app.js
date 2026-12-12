@@ -1,4 +1,4 @@
-// Pi Web Kiosk admin: progressive enhancements only; every form also works without JavaScript.
+// Signavela admin: progressive enhancements only; every form also works without JavaScript.
 // (Inline scripts and style attributes are blocked by the Content-Security-Policy, so all
 // behaviour and computed positions live here.)
 (function () {
@@ -10,6 +10,21 @@
   $$("[data-left]").forEach(function (el) {
     el.style.left = el.getAttribute("data-left") + "%";
     if (el.hasAttribute("data-width")) el.style.width = el.getAttribute("data-width") + "%";
+  });
+
+  // Page tabs on a phone: scroll the current tab into view, and fade the right edge while more
+  // tabs are hidden there.
+  $$("[data-tabs]").forEach(function (nav) {
+    var cur = nav.querySelector("[aria-current]");
+    if (cur && nav.scrollWidth > nav.clientWidth) {
+      nav.scrollLeft = Math.max(0, cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2);
+    }
+    var edge = function () {
+      nav.classList.toggle("more", nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4);
+    };
+    nav.addEventListener("scroll", edge, { passive: true });
+    window.addEventListener("resize", edge);
+    edge();
   });
 
   // Confirmation before destructive actions: a styled <dialog>, or the browser's confirm().

@@ -154,7 +154,7 @@ def fetch(url, own_ips=(), timeout=20):
     if p:
         raise ValueError(p)
     opener = urllib.request.build_opener(_CheckedRedirect(own_ips))
-    req = urllib.request.Request(url, headers={"User-Agent": "Pi-Web-Kiosk/5"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Signavela/5"})
     with opener.open(req, timeout=timeout) as r:
         body = r.read(MAX_BYTES + 1)
     if len(body) > MAX_BYTES:

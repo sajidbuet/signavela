@@ -1,0 +1,33 @@
+# Signavela settings, read once when the Pi sets itself up (see ONBOARDING.md).
+# Edit the values after "=". Lines starting with # are ignored. Blank values use the default.
+# Everything here can be changed later in the web admin, except KIOSK_USER and ALLOW_NETWORKS.
+
+# --- Web admin passwords (at least 10 characters each, and different from each other) ---------
+# These are erased from this file once they have been set.
+ADMIN_PASSWORD =
+# Only for "Emergency access" (opening SSH/VNC from the web admin). Leave blank to skip.
+MAINTENANCE_PASSWORD =
+
+# --- What the screens show ------------------------------------------------------------------
+LEFT_URL  = https://eee.buet.ac.bd/people/faculty-slideshow
+RIGHT_URL = https://eee.buet.ac.bd/about/event-showcase
+
+# --- When the screens are on -----------------------------------------------------------------
+# Days: any of sat sun mon tue wed thu fri, separated by spaces or commas.
+ON_DAYS = sat sun mon tue wed
+ON_FROM = 08:00
+ON_TO   = 19:00
+
+# --- Public holidays (screens stay off) -------------------------------------------------------
+# yes or no. HOLIDAY_URL is an iCalendar (.ics) or JSON link; blank = Google's Bangladesh calendar.
+HOLIDAYS = no
+HOLIDAY_URL =
+
+# --- Advanced ---------------------------------------------------------------------------------
+# Desktop user whose session shows the screens. Blank = the user created when the card was written.
+KIOSK_USER =
+# Networks allowed to open the web admin, SSH and VNC (IPv4, comma separated).
+# Blank = private networks only: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
+ALLOW_NETWORKS =
+# Restart the Pi when setup has finished: yes or no.
+REBOOT_WHEN_DONE = yes

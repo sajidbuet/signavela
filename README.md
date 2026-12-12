@@ -1,6 +1,13 @@
-# Pi Web Kiosk
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/signavela-logo-dark.svg">
+    <img src="assets/brand/signavela-logo.svg" alt="Signavela" width="420">
+  </picture>
+</h1>
 
-Two-screen digital signage for a Raspberry Pi, run from a browser. Each TV shows a live web page
+<p align="center"><b>Open-source digital signage for the Raspberry Pi</b></p>
+
+**Signavela** (formerly *Pi Web Kiosk*) is two-screen digital signage for a Raspberry Pi, run from a browser. Each TV shows a live web page
 or an image slideshow. A built-in **web admin** handles screens, images, the on/off schedule,
 public holidays, the offline copy and TV power, so day-to-day changes don't need SSH.
 
@@ -8,7 +15,7 @@ public holidays, the offline copy and TV power, so day-to-day changes don't need
 
 The kiosk runs in the main lobby of the [Department of Electrical and Electronic Engineering, BUET](https://eee.buet.ac.bd).
 
-[![Pi Web Kiosk in the EEE BUET lobby](assets/demo.jpg)](assets/demo.jpg)
+[![Signavela in the EEE BUET lobby](assets/demo.jpg)](assets/demo.jpg)
 
 ## The web admin
 
@@ -64,11 +71,14 @@ without internet access (no CDN), and has light and dark themes.
 
 ## Install
 
-From any machine with SSH access to the Pi (Linux, macOS, or Git Bash on Windows):
+**New Pi, fresh SD card:** copy this folder to the card, fill in `kiosk.txt`, and the Pi sets
+itself up on first start. See **[ONBOARDING.md](ONBOARDING.md)**.
+
+**Existing Raspberry Pi OS install:** from any machine with SSH access to the Pi (Linux, macOS, or Git Bash on Windows):
 
 ```bash
-git clone https://github.com/sajidbuet/pi-web-kiosk.git
-cd pi-web-kiosk
+git clone https://github.com/sajidbuet/signavela.git
+cd signavela
 ./deploy.sh pi-user@pi-address     # copies src/ and install/ to the Pi and runs install/install.sh
 ```
 
@@ -139,10 +149,13 @@ src/lib/signage/         launcher, schedule, holidays, HDMI-CEC, Chromium DevToo
 src/lib/signage_admin/   Flask web admin: app, templates, static CSS/JS and fonts
 src/player/              the slideshow player page shown on the TVs
 install/                 install.sh, systemd units, firewall, fail2ban and SSH config
+onboard/                 first-start setup from kiosk.txt (see ONBOARDING.md)
+kiosk.txt                settings for onboarding a new SD card
 assets/plymouth/         optional boot splash theme
 tests/                   pytest suite
 docs/designs/            design notes and review record for the web admin
 legacy/v4/               the earlier single-script (bash) version, kept for reference
+assets/brand/            logo files (SVG) and make_logo.py, which draws them
 deploy.sh                copy a release to the Pi and run the installer
 ```
 
@@ -156,10 +169,16 @@ The tests do not need a Pi; paths are redirected with `SIGNAGE_*_DIR` environmen
 
 ## Earlier version
 
-Up to v4, Pi Web Kiosk was a single bash script configured with a JSON file. It is kept in
+Up to v4, the project was called Pi Web Kiosk and was a single bash script configured with a JSON file. It is kept in
 [`legacy/v4/`](legacy/v4/) for existing installations. Version 5 replaces it with the Python
 launcher and web admin described above. On the first install, the installer saves the old
 `signage.service` to `/var/backups/signage/pre-v5/`, so you can roll back if you need to.
+
+## Logo
+
+The logo files are in [`assets/brand/`](assets/brand/): the mark, the wordmark, and a horizontal
+lockup, each for light and dark backgrounds. They are drawn from plain geometry by
+`make_logo.py`. Brand colours: navy `#0E2240`, teal `#14A3A0`, magenta `#D6266F`.
 
 ## Credits
 

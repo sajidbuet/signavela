@@ -3,19 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Pi Web Kiosk{% endblock %}</title>
+<title>{% block title %}Signavela{% endblock %}</title>
 <link rel="preload" href="{{ url_for('static', filename='fonts/AtkinsonHyperlegible-Regular.ttf') }}" as="font" type="font/ttf" crossorigin>
+<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 {% block head %}{% endblock %}
 </head>
 <body data-csrf="{{ csrf }}">
+{% block header %}
 <header class="top">
   <div class="top-inner">
-    <a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span>Pi Web Kiosk</a>
+    <a class="brand" href="{{ url_for('dashboard') }}" aria-label="Signavela, dashboard">{% include "_brand_mark.svg" %}{% include "_brand_wordmark.svg" %}</a>
     {% if logged_in %}
     <div class="account">
-      <a href="{{ url_for('password') }}"{% if endpoint == "password" %} aria-current="page"{% endif %}>Change password</a>
+      <a href="{{ url_for('password') }}"{% if endpoint == "password" %} aria-current="page"{% endif %}><span class="wide-only">Change password</span><span class="phone-only">Password</span></a>
       <form method="post" action="{{ url_for('logout') }}" class="inline">
         <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Log out</button>
       </form>
@@ -25,18 +27,19 @@
   {% if logged_in %}
   {% set links = [("dashboard", "Dashboard"), ("screens", "Screens"), ("gallery", "Images"), ("schedule_page", "Schedule"),
                   ("cache", "Offline copy"), ("history", "History"), ("audit", "Activity"), ("system", "System"), ("emergency", "Emergency access")] %}
-  <nav class="main" aria-label="Main">
+  <nav class="main" aria-label="Main" data-tabs>
     {% for ep, label in links %}<a href="{{ url_for(ep) }}"{% if endpoint == ep %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
   </nav>
   {% endif %}
 </header>
+{% endblock %}
 <main>
   {% for kind, msg in messages %}<div class="msg {{ kind }}" role="status">{{ msg }}</div>{% endfor %}
   {% block content %}{% endblock %}
 </main>
 <footer class="site">
-  <p>Pi Web Kiosk, developed by <a href="https://www.sajid.bd/" rel="noopener">Dr. Sajid Muhaimin Choudhury</a>.
-    Source code: <a href="https://github.com/sajidbuet/pi-web-kiosk" rel="noopener">github.com/sajidbuet/pi-web-kiosk</a></p>
+  <p>Signavela, developed by <a href="https://www.sajid.bd/" rel="noopener">Dr. Sajid Muhaimin Choudhury</a>.
+    Source code: <a href="https://github.com/sajidbuet/signavela" rel="noopener">github.com/sajidbuet/signavela</a></p>
 </footer>
 <dialog id="confirm-dialog">
   <form method="dialog">

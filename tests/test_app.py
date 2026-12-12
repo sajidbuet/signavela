@@ -123,3 +123,31 @@ def test_form_post_with_null_origin_is_accepted_but_foreign_origin_refused(clien
     assert client.post("/schedule/override/cancel", data=data, headers={"Origin": "https://evil.example"}).status_code == 403
     assert client.post("/schedule/override/cancel", data={"revision": "1"}, headers={"Origin": "null"}).status_code == 403
     assert client.get("/").headers["Referrer-Policy"] == "same-origin"
+
+
+def test_keep_on_until_from_dashboard(client, monkeypatch):
+    from signage_admin import storage
+    monkeypatch.setenv("SIGNAGE_FAKE_NOW", "2026-12-12T19:10:00+06:00")
+    login(client)
+    html = client.get("/").get_data(as_text=True)
+    assert "Keep the screens on until" in html
+    tok = csrf_of(client)
+    rev = storage.load_config()["revision"]
+    r = client.post("/keep-on", data={"csrf": tok, "revision": str(rev), "until": "21:00"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/")
+    ov = storage.load_config()["schedule"]["override"]
+    assert ov["state"] == "on" and ov["until"] == "2026-12-12T21:00+06:00"
+    html = client.get("/").get_data(as_text=True)
+    assert "Kept on until" in html and "End now" in html
+    # a time that has passed today means tomorrow
+    rev = storage.load_config()["revision"]
+    client.post("/keep-on", data={"csrf": tok, "revision": str(rev), "until": "07:30"})
+    assert storage.load_config()["schedule"]["override"]["until"] == "2026-12-13T07:30+06:00"
+    # bad input changes nothing
+    rev = storage.load_config()["revision"]
+    client.post("/keep-on", data={"csrf": tok, "revision": str(rev), "until": "9pm"})
+    assert storage.load_config()["revision"] == rev
+    # End now returns to the dashboard and clears the override
+    r = client.post("/schedule/override/cancel", data={"csrf": tok, "revision": str(rev), "return": "dashboard"})
+    assert r.headers["Location"].endswith("/")
+    assert storage.load_config()["schedule"]["override"] is None

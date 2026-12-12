@@ -13,3 +13,6 @@ __pycache__/
 **/cache/current
 **/state/
 *.bak.*
+
+# onboarding log written to the boot partition
+onboard-log.txt

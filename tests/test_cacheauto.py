@@ -113,7 +113,7 @@ def test_cache_schedule_page_and_save(client):
     cfg = jsonio.read_json(paths.CONFIG_FILE)
     assert cfg["cache"]["auto"] == "weekly" and cfg["cache"]["time"] == "03:30" and cfg["cache"]["set_at"]
     dash = client.get("/").get_data(as_text=True)
-    assert "Every Friday at 03:30" in dash and "Pi Web Kiosk" in dash
+    assert "Every Friday at 03:30" in dash and "Signavela" in dash
     # invalid values are refused with a message, not saved
     rev2 = re.search(r'name="revision" value="(\d+)"', client.get("/cache").get_data(as_text=True)).group(1)
     client.post("/cache/schedule", data={"csrf": tok, "revision": rev2, "auto": "monthly",

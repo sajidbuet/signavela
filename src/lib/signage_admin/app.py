@@ -1,4 +1,4 @@
-"""Pi Web Kiosk web admin (Flask). Run with Gunicorn + TLS: see systemd/signage-admin.service.
+"""Signavela web admin (Flask). Run with Gunicorn + TLS: see systemd/signage-admin.service.
 
 Writes only validated files (signage.json, gallery, rebuild request, its own admin data) and reads the
 launcher's status. Never runs system commands.
@@ -7,6 +7,7 @@ import datetime as dt
 import hmac
 import json
 import os
+import re
 import secrets
 import sys
 import time
@@ -209,6 +210,7 @@ def create_app(testing=False):
         eff = {s: schedule.effective_mode(cfg["screens"][s], now) for s in SCREENS}
         windows = {s: schedule.window_state(cfg["screens"][s], now) for s in SCREENS}
         return render_template("dashboard.html", cfg=cfg, st=st, stale=stale, decision=decision,
+                               keep_default=_keep_default(decision, now),
                                week=week, now_min=now.hour * 60 + now.minute, first_image=first,
                                eff=eff, windows=windows,
                                host=lambda u: urllib.parse.urlsplit(u).hostname or u,
@@ -499,7 +501,30 @@ def create_app(testing=False):
         def mutate(cfg):
             cfg["schedule"]["override"] = None
         save(mutate, "override-cancel")
+        if request.form.get("return") == "dashboard":
+            return back("dashboard")
         return back("schedule_page", _anchor="override")
+
+    @app.post("/keep-on")
+    def keep_on():
+        """Dashboard shortcut: keep both screens on until a time (today, or tomorrow if it has
+        passed). Stored as a temporary override, so it shows on the Schedule page too."""
+        now = schedule.now()
+        m = re.match(r"^([01]\d|2[0-3]):([0-5]\d)$", request.form.get("until", ""))
+        if not m:
+            flash("Please choose a time, such as 21:00.", "error")
+            return back("dashboard")
+        until = now.replace(hour=int(m.group(1)), minute=int(m.group(2)), second=0, microsecond=0)
+        if until <= now:
+            until += dt.timedelta(days=1)
+
+        def mutate(cfg):
+            cfg["schedule"]["override"] = {"state": "on", "until": until.isoformat(timespec="minutes"),
+                                           "set_at": now.isoformat(timespec="seconds"),
+                                           "note": "Kept on from the dashboard"}
+        if save(mutate, "keep-on"):
+            flash("The screens stay on until %s." % _fmt_time(until.isoformat()))
+        return back("dashboard")
 
     # --- cache ----------------------------------------------------------------------------
     @app.get("/cache")
@@ -736,6 +761,20 @@ def _screenshots():
 def _own_ips():
     st = jsonio.read_json(paths.STATUS_FILE, {}) or {}
     return tuple(st.get("ip") or ())
+
+
+def _keep_default(decision, now):
+    """Suggested 'keep on until' time: about two hours after the screens would go off today
+    (or after now, if they are off already), on the hour."""
+    base = now
+    if decision.get("state") == "on" and decision.get("next_change"):
+        try:
+            t = dt.datetime.fromisoformat(decision["next_change"])
+            if now < t < now + dt.timedelta(hours=24):
+                base = t
+        except (TypeError, ValueError):
+            pass
+    return (base + dt.timedelta(hours=2)).strftime("%H:00")
 
 
 def _fmt_time(iso):
