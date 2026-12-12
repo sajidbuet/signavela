@@ -2,25 +2,38 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>EEE Signage</title>
+<title>Signavela</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #0b1622; color: #e8eef5; cursor: none;
-               font: 28px/1.5 system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; background: #0e2240; color: #eef3f8; cursor: none;
+               font: 28px/1.5 system-ui, sans-serif; overflow: hidden; }
   main { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
          text-align: center; padding: 0 80px; box-sizing: border-box; }
-  img { width: 200px; margin-bottom: 36px; }
+  /* start-up: the animated logo (splash.svg), then the address details fade in under it */
+  .splash { width: min(1080px, 70vw); height: auto; display: block; }
+  .info { margin-top: 18px; font-size: 24px; color: #b6c3d6; opacity: 0; animation: show 1s 4.3s forwards; }
+  .info b { color: #fff; font-weight: 600; }
+  .fp { font: 14px/1.4 ui-monospace, monospace; color: #7f93a8; margin-top: 12px; word-break: break-all;
+        opacity: 0; animation: show 1s 4.6s forwards; }
+  @keyframes show { to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .info, .fp { animation: none; opacity: 1; } }
+  /* the stripe of the logo's two screens along the bottom edge */
+  body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 8px;
+                background: linear-gradient(90deg, #14a3a0 0 50%, #d6266f 50% 100%); }
+  /* "content unavailable": small logo and the message */
+  .mark { width: 160px; margin-bottom: 30px; }
   h1 { font-size: 44px; margin: 0 0 16px; font-weight: 600; }
-  .info { margin-top: 28px; font-size: 26px; color: #b9c7d6; }
-  .info b { color: #fff; }
-  .fp { font: 15px/1.4 ui-monospace, monospace; color: #7f93a8; margin-top: 18px; word-break: break-all; }
   .url { font-size: 22px; color: #9fb3c8; word-break: break-all; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
-  <img src="logo.png" alt="">
-  <h1 id="title">Starting…</h1>
-  <div id="detail"></div>
+  <img class="splash" id="splash" src="splash.svg" alt="SajidLab presents Signavela, a Raspberry Pi based kiosk">
+  <div id="problem" hidden>
+    <img class="mark" src="mark.svg" alt="">
+    <h1>Content unavailable</h1>
+    <div class="url" id="detail"></div>
+  </div>
   <div class="info" id="info"></div>
   <div class="fp" id="fp"></div>
 </main>
@@ -28,14 +41,11 @@
   (function () {
     "use strict";
     var q = new URLSearchParams(location.search);
-    var reason = q.get("reason");
-    var title = document.getElementById("title"), detail = document.getElementById("detail");
-    if (reason === "no-cache") {
-      title.textContent = "Content unavailable";
-      detail.className = "url";
-      detail.textContent = (q.get("url") || "") + " is not reachable and has no offline copy yet.";
-    } else {
-      title.textContent = "EEE Signage is starting";
+    if (q.get("reason") === "no-cache") {
+      document.getElementById("splash").hidden = true;
+      document.getElementById("problem").hidden = false;
+      document.getElementById("detail").textContent =
+        (q.get("url") || "") + " is not reachable and has no offline copy yet.";
     }
     function show() {
       fetch("/status.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; })

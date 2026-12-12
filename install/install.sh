@@ -58,6 +58,7 @@ install -d -m 0755 -o root -g root /opt/signage
 rm -rf /opt/signage.new
 mkdir -p /opt/signage.new
 cp -r "$SRC/src/lib" "$SRC/src/bin" "$SRC/src/player" /opt/signage.new/
+[ -d "$SRC/src/share" ] && cp -r "$SRC/src/share" /opt/signage.new/
 find /opt/signage.new -name '__pycache__' -prune -exec rm -rf {} +
 chown -R root:root /opt/signage.new
 find /opt/signage.new -type d -exec chmod 0755 {} +
@@ -155,6 +156,32 @@ OB="/home/$LAUNCH_USER/.config/openbox/autostart"
 if [ -f "$OB" ] && grep -qE '^[^#]*start-signage\.sh' "$OB"; then
   [ -f "$PRE/openbox-autostart" ] || cp -a "$OB" "$PRE/openbox-autostart"
   sed -i -E 's|^([^#]*start-signage\.sh.*)$|# disabled by signage v5 installer: \1|' "$OB"
+fi
+
+log "desktop wallpaper (Signavela; set SET_WALLPAPER=0 to keep the current one)"
+WP=/opt/signage/share/signavela-wallpaper.png
+UH="$(getent passwd "$LAUNCH_USER" | cut -d: -f6)"
+if [ "${SET_WALLPAPER:-1}" = 1 ] && [ -f "$WP" ] && [ -n "$UH" ]; then
+  PM="$UH/.config/pcmanfm/default"
+  if ! ls "$PM"/desktop-items-*.conf >/dev/null 2>&1; then
+    install -d -o "$LAUNCH_USER" -g "$LAUNCH_USER" "$UH/.config" "$UH/.config/pcmanfm" "$PM"
+    if [ -f /etc/xdg/pcmanfm/default/desktop-items-0.conf ]; then
+      install -m 0644 -o "$LAUNCH_USER" -g "$LAUNCH_USER" /etc/xdg/pcmanfm/default/desktop-items-0.conf "$PM/desktop-items-0.conf"
+    else
+      printf '[*]\n' > "$PM/desktop-items-0.conf"; chown "$LAUNCH_USER:$LAUNCH_USER" "$PM/desktop-items-0.conf"
+    fi
+  fi
+  for c in "$PM"/desktop-items-*.conf; do
+    if ! grep -q "^wallpaper=$WP\$" "$c"; then
+      mkdir -p "$BACKUP/pcmanfm"; cp -a "$c" "$BACKUP/pcmanfm/"
+    fi
+    for kv in "wallpaper=$WP" "wallpaper_mode=crop" "desktop_bg=#0E2240" "desktop_shadow=#0E2240"; do
+      k="${kv%%=*}"
+      if grep -q "^$k=" "$c"; then sed -i "s|^$k=.*|$kv|" "$c"; else printf '%s\n' "$kv" >> "$c"; fi
+    done
+  done
+  # apply now if the desktop is running (it is only visible behind the kiosk windows)
+  runuser -u "$LAUNCH_USER" -- env DISPLAY=:0 XAUTHORITY="$UH/.Xauthority" pcmanfm --reconfigure >/dev/null 2>&1 || true
 fi
 
 log "systemd units"

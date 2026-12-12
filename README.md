@@ -20,13 +20,13 @@ The kiosk runs in the main lobby of the [Department of Electrical and Electronic
 ## The web admin
 
 Open `https://<pi-address>:8443/` from a computer or phone on an allowed network. It works
-without internet access (no CDN), and has light and dark themes.
+without internet access (no CDN), has light and dark themes, and fits a phone screen.
 
 [![Dashboard: live previews of both screens, TV power and reload buttons, the next 7 days](assets/screenshots/dashboard.png)](assets/screenshots/dashboard.png)
 
 | Page | What you can do |
 |---|---|
-| **Dashboard** | See a live preview of each screen, whether each TV is on, and the next 7 days. Turn a TV on or off, reload the page on a screen, or refresh its preview. |
+| **Dashboard** | See a live preview of each screen, whether each TV is on, and the next 7 days. Turn a TV on or off, reload the page on a screen, refresh its preview, or keep the screens on until a set time. |
 | **Screens** | Choose a web page or an image slideshow for each screen. Schedule a slideshow to start and stop at set dates and times; afterwards the screen returns to its usual content. |
 | **Images** | Upload and delete slideshow images (JPEG, PNG, WebP). Uploads are resized to fit 1920×1080. |
 | **Schedule** | Weekly on/off hours, exception dates, a temporary override (up to 7 days), and public holidays from any iCalendar (.ics) or JSON link. |
@@ -54,8 +54,10 @@ without internet access (no CDN), and has light and dark themes.
   default is Google's public "Holidays in Bangladesh" calendar. It is not an official source, and
   Eid and Puja dates in it are tentative.
 - **Screen previews**: a small screenshot of each browser page every minute, kept in RAM.
-- **Built to run unattended**: a daily restart, systemd services, a start-up splash that shows the
-  Pi's IP address, and no SD-card writes for routine status.
+- **Built to run unattended**: a daily restart, systemd services, an animated start-up splash that
+  shows the Pi's IP address and admin link, and no SD-card writes for routine status.
+- **Branded desktop**: the installer sets a Signavela wallpaper behind the kiosk windows
+  (`SET_WALLPAPER=0` keeps your own).
 - **Secure by default**: HTTPS, a password with lockout after wrong attempts, CSRF protection, a
   strict Content Security Policy, a firewall allow-list, fail2ban for the admin and SSH, and a web
   app that runs as its own unprivileged, sandboxed user.
@@ -72,7 +74,9 @@ without internet access (no CDN), and has light and dark themes.
 ## Install
 
 **New Pi, fresh SD card:** copy this folder to the card, fill in `kiosk.txt`, and the Pi sets
-itself up on first start. See **[ONBOARDING.md](ONBOARDING.md)**.
+itself up on first start. The short plain-text steps are in **[README.txt](README.txt)** (it goes
+onto the card with the folder); the full guide with troubleshooting is
+**[ONBOARDING.md](ONBOARDING.md)**.
 
 **Existing Raspberry Pi OS install:** from any machine with SSH access to the Pi (Linux, macOS, or Git Bash on Windows):
 
@@ -155,7 +159,7 @@ assets/plymouth/         optional boot splash theme
 tests/                   pytest suite
 docs/designs/            design notes and review record for the web admin
 legacy/v4/               the earlier single-script (bash) version, kept for reference
-assets/brand/            logo files (SVG) and make_logo.py, which draws them
+assets/brand/            logo, splash and wallpaper, and the scripts that draw them
 deploy.sh                copy a release to the Pi and run the installer
 ```
 
@@ -179,6 +183,15 @@ launcher and web admin described above. On the first install, the installer save
 The logo files are in [`assets/brand/`](assets/brand/): the mark, the wordmark, and a horizontal
 lockup, each for light and dark backgrounds. They are drawn from plain geometry by
 `make_logo.py`. Brand colours: navy `#0E2240`, teal `#14A3A0`, magenta `#D6266F`.
+
+`make_splash.py` draws the animated start-up splash
+([`signavela-splash.svg`](assets/brand/signavela-splash.svg)), which the TVs show while the
+kiosk starts, and the desktop wallpaper
+([`signavela-wallpaper.png`](assets/brand/signavela-wallpaper.png), 1920 x 1080). The installer
+sets the wallpaper for the kiosk user and backs up the old desktop settings; run it with
+`SET_WALLPAPER=0` to keep your own.
+
+<p align="center"><img src="assets/brand/signavela-splash.svg" alt="Signavela start-up splash" width="600"></p>
 
 ## Credits
 
