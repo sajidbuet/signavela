@@ -275,7 +275,7 @@ class Launcher:
         self.applied = None
         self.sched = {"state": "unknown", "reason": "starting"}
         self.clock_synced = None
-        self.last_enforce = self.last_tv_poll = self.last_place = 0.0
+        self.last_enforce = self.last_tv_poll = self.last_place = self.last_outputs = 0.0
         self.last_shot = 0.0
         self.shot_job = None
         self.hol_url, self.hol_next, self.hol_job, self.hol_status = None, 0.0, None, None
@@ -408,6 +408,20 @@ class Launcher:
                 if w and display.place(w, s.x):
                     log("[display] moved %s window to x=%d" % (s.name, s.x))
         self.last_place = time.monotonic()
+
+    def check_outputs(self):
+        """Re-enable an HDMI output whose TV was off at boot or switched off and on again.
+
+        X leaves an output without a mode when its TV gives no hotplug at start-up; the TV then
+        shows "no signal" even after it comes on, and the right window cannot be placed."""
+        self.last_outputs = time.monotonic()
+        o = self.conf["outputs"]
+        state = display.outputs()
+        dark = [n for n in (o["left"], o["right"]) if state.get(n, {}).get("connected") and not state[n]["active"]]
+        if dark:
+            log("[display] %s connected without a picture: re-enabling outputs" % ", ".join(dark))
+            display.enable(o["left"], o["right"], self.conf["mode"])
+            self.last_place = time.monotonic() - 295  # place the windows again in ~5 s
 
     def navigate(self, s, kind, url, for_url):
         try:
@@ -645,6 +659,8 @@ class Launcher:
             self.last_tv_poll = now
         self.tick_screens()
         self.capture_screens(now)
+        if self.applied == "on" and now - self.last_outputs > 60:
+            self.check_outputs()
         if self.applied != "off" and now - self.last_place > 300:
             self.place_windows()
         self.write_status()
